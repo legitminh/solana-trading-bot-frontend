@@ -1,0 +1,6 @@
+{
+  "extends": "$app/tsconfig",
+  "include": ["src", "scripts", "*"],
+  "exclude": ["src/service-worker"],
+  "compilerOptions": { "allowImportingTsExtensions": true, "types": ["$app/types", "node", "vite/client"], "strict": true, "skipLibCheck": true }
+}
