@@ -35,8 +35,9 @@
         <li>On wallet rankings, track a few wallets whose trading you want to evaluate. Tallyhand reads up to 15 months of their swaps.</li>
         <li>Create an agent and choose <b>Copy strong wallets</b>.</li>
         <li>In <b>Set up</b>, pick the <b>Balanced</b> preset and walk through the four steps. Each setting shows what it means in dollars.</li>
-        <li>In <b>Prove it</b>, run the test. If it does not beat holding SOL, change the rules and test again.</li>
+        <li>In <b>Backtest</b>, run the test. If it does not beat holding SOL, change the rules and test again.</li>
         <li>In <b>Paper trade</b>, start with simulated money. Come back after a few weeks and compare against SOL.</li>
+        <li>When you trust it, move it to a test network and then mainnet: see <Go href="/docs/agents">running agents</Go>.</li>
       </ol>
     </section>
 

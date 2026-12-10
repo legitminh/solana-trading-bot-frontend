@@ -9,6 +9,7 @@
   import { Button, LineText, NumberBox } from '@legitminh/keyflow';
   import Act from './Act.svelte';
   import Ext from './Ext.svelte';
+  import Go from './Go.svelte';
   import Toggle from './Toggle.svelte';
   import { api, type Agent, type Network, type NetworkInfo } from '../api';
   import { programFor, rpcFor, sendOn, vaultExists } from '../chain';
@@ -86,6 +87,7 @@
 <section class="panel" aria-labelledby="move-h">
   <LineText><h2 id="move-h">network</h2></LineText>
   <p class="small muted lead">prove the rules with simulated money, then with test money on a test network, before trusting them with real money. the rules, backtests and ledger move with the agent.</p>
+  <LineText><Go href="/docs/agents">step-by-step guide</Go></LineText>
   <ol class="ladder small" aria-label="networks">
     {#each ladder as n}
       <li class:here={n === agent.network}>{name(n)}{n === agent.network ? ' · here' : ''}</li>
@@ -107,8 +109,8 @@
     {#if isChain && net}
       <ol class="steps small">
         <li>
-          in phantom, turn on settings → developer settings → testnet mode and pick
-          {target === 'mainnet' ? 'mainnet (turn testnet mode off)' : `solana ${target}`}.
+          {#if target === 'mainnet'}in phantom, turn testnet mode off (settings → developer settings).
+          {:else}in phantom, turn on settings → developer settings → testnet mode and pick solana {target}.{/if}
           {#if walletState.address}<span class="muted"> connected: {walletState.address.slice(0, 4)}…{walletState.address.slice(-4)}</span>
           {:else}<Act run={() => connect()}>connect phantom</Act>{/if}
         </li>
