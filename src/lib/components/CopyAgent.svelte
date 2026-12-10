@@ -8,8 +8,8 @@
   The trade page also moves the agent between networks: paper → test → mainnet.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { Button, LineText, NumberBox, TextBox } from '@legitminh/keyflow';
+  import { onMount, tick } from 'svelte';
+  import { Button, LineText, NumberBox, TextBox, scroll_to } from '@legitminh/keyflow';
   import Choice from './Choice.svelte';
   import Toggle from './Toggle.svelte';
   import Go from './Go.svelte';
@@ -54,6 +54,22 @@
   let scriptCheck = $state<ScriptCheck | null>(null);
   // Trade-table page per result ('wf' walk-forward, 'picked' hindsight).
   let fillsPage = $state<Record<string, number>>({});
+  // Trades picked from a chart marker, per result: highlighted and explained under the chart.
+  let picked = $state<Record<string, number[]>>({});
+  const FILLS_PER_PAGE = 10;
+  /** A chart marker was clicked: open the page holding its trades and bring them into view. */
+  async function showFills(key: string, ids: number[]) {
+    if (!ids.length) return;
+    picked[key] = ids;
+    fillsPage[key] = Math.floor(Math.min(...ids) / FILLS_PER_PAGE) + 1;
+    await tick();
+    // Keyflow's Document scrolls its own viewport, so move that rather than the window.
+    const el = document.getElementById(`why-${key}`);
+    let view = el?.parentElement ?? null;
+    while (view && !(view.scrollHeight > view.clientHeight && /auto|scroll/.test(getComputedStyle(view).overflowY))) view = view.parentElement;
+    if (el && view) scroll_to(view.scrollTop + el.getBoundingClientRect().top - view.getBoundingClientRect().top - 8);
+    else el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   let showCosts = $state(false);
   // TextBox edits a string; an empty script is stored as null.
   let scriptText = $state('');
@@ -99,7 +115,7 @@
     return c;
   }
   const save = () => act(async () => { cfg = await api.saveCopy(agent.id, prepared()); onchange?.(); }, 'rules saved.');
-  const runBacktest = () => act(async () => { backtest = await api.backtest(agent.id, testDays, prepared()); fillsPage = {}; });
+  const runBacktest = () => act(async () => { backtest = await api.backtest(agent.id, testDays, prepared()); fillsPage = {}; picked = {}; });
   const start = () => act(async () => {
     await api.saveCopy(agent.id, prepared());
     const r = await api.paperStart(agent.id);
@@ -488,7 +504,7 @@
     {/if}
     {r.buys} buys and {r.sells} sells copied, {Object.values(r.skipped).reduce((a, b) => a + b, 0)} signals skipped, {money(r.fees_usd, 2)} in fees{r.sharpe != null ? `, sharpe ${r.sharpe.toFixed(2)}` : ''}.
   </p>
-  <EquityChart points={r.curve.map((p) => ({ x: p.day, a: p.equity, b: p.benchmark }))} marks={r.recent_fills.map((f) => ({ x: f.ts, side: f.side }))}
+  <EquityChart points={r.curve.map((p) => ({ x: p.day, a: p.equity, b: p.benchmark }))} marks={r.recent_fills.map((f, i) => ({ x: f.ts, side: f.side, id: i }))} onmark={(ids) => showFills(key, ids)}
     label="{money(r.start_usd)} copying vs holding sol, with each copied trade" a="copying" />
 
   <div class="scroll">
@@ -509,12 +525,31 @@
 
   {#if r.recent_fills.length}
     <h4>copied trades</h4>
+    {@const chosen = (picked[key] ?? []).map((i) => r.recent_fills[i]).filter(Boolean)}
+    {#if chosen.length}
+      <div class="why small" id="why-{key}" role="region" aria-label="why these trades were copied">
+        <b>what the agent copied on {new Date(chosen[0].ts).toLocaleDateString()}</b>
+        {#each chosen.slice(0, 10) as f}
+          <p>
+            leader <Ext href="https://solscan.io/account/{f.leader}">{short(f.leader)}</Ext>
+            {f.side === 'buy' ? 'bought' : 'sold'}{f.leader_usd == null ? '' : ` ${money(f.leader_usd, 2)} of`}
+            <Ext href="https://solscan.io/token/{f.mint}">{short(f.mint)}</Ext> at {new Date(f.ts).toLocaleTimeString()}
+            {#if f.leader_signature}· <Ext href="https://solscan.io/tx/{f.leader_signature}">their transaction</Ext>{/if}
+            <br />→ the agent {f.side === 'buy' ? 'bought' : 'sold'} {money(f.usd, 2)} at {f.price.toPrecision(4)}{f.realized == null ? '' : `, realizing ${money(f.realized, 2)}`}.
+          </p>
+        {/each}
+        {#if chosen.length > 10}<p class="muted">and {chosen.length - 10} more that day, highlighted in the table below.</p>{/if}
+        <Button on_close={() => (picked[key] = [])}>clear</Button>
+      </div>
+    {:else}
+      <p class="small muted">click a ▲ or ▼ on the chart to see the leader's trade behind that copy.</p>
+    {/if}
     <div class="scroll">
       <table class="small mono-nums">
         <thead><tr><th>when</th><th>leader</th><th>side</th><th>token</th><th>leader traded</th><th>you</th><th>price</th><th>realized</th><th>leader's transaction</th></tr></thead>
         <tbody>
-          {#each r.recent_fills.slice((page - 1) * 10, page * 10) as f}
-            <tr><td>{new Date(f.ts).toLocaleString()}</td><td>{short(f.leader)}</td><td>{f.side}</td>
+          {#each r.recent_fills.slice((page - 1) * FILLS_PER_PAGE, page * FILLS_PER_PAGE) as f, j}
+            <tr class:picked={picked[key]?.includes((page - 1) * FILLS_PER_PAGE + j)}><td>{new Date(f.ts).toLocaleString()}</td><td>{short(f.leader)}</td><td>{f.side}</td>
               <td><Ext href="https://solscan.io/token/{f.mint}">{short(f.mint)}</Ext></td>
               <td>{f.leader_usd == null ? '' : money(f.leader_usd, 2)}</td><td>{money(f.usd, 2)}</td><td>{f.price.toPrecision(4)}</td>
               <td class:gain={(f.realized ?? 0) > 0} class:loss={(f.realized ?? 0) < 0}>{f.realized == null ? '' : money(f.realized, 2)}</td>
@@ -523,7 +558,7 @@
         </tbody>
       </table>
     </div>
-    <Pager page={page} total={r.recent_fills.length} per_page={10} noun="trades (latest 200)" onpage={(p) => (fillsPage[key] = p)} />
+    <Pager page={page} total={r.recent_fills.length} per_page={FILLS_PER_PAGE} noun="trades (latest 200)" onpage={(p) => (fillsPage[key] = p)} />
   {:else}
     <p class="small muted">no trades were copied: every signal was skipped or the leaders did not trade in this period.</p>
   {/if}
@@ -654,4 +689,7 @@
   th { text-align: left; font-weight: 400; color: var(--tertiary); padding: .3em .8em .3em 0; border-bottom: 1px solid var(--tertiary); }
   td { padding: .3em .8em .3em 0; border-bottom: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent); white-space: nowrap; }
   td.note { white-space: normal; min-width: 16em; }
+  .why { border-left: 2px solid var(--series-1, var(--primary)); padding: .4em .8em; margin: .4em 0; max-width: 60em; }
+  .why p { margin: .3em 0; line-height: 1.8; }
+  tr.picked td { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 </style>
