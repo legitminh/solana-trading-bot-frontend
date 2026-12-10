@@ -181,11 +181,26 @@ export interface LedgerRow {
   usd: number | null; fee_usd: number | null; price_usd: number | null; price_source: string | null; note: string | null; prev_hash: string; hash: string; agent_signature: string;
 }
 export interface PaperSummary {
-  status: string; started_at: string | null; config: CopyConfig; starting_usd: number; equity_usd: number; cash_usd: number; reserve_usd: number; fees_usd: number;
+  status: string; network: Network; started_at: string | null; config: CopyConfig; starting_usd: number; equity_usd: number; cash_usd: number; reserve_usd: number; fees_usd: number;
   return_pct: number | null; benchmark_return_pct: number | null; realized_usd: number; counts: Record<string, number>;
   lanes: { leader: string; weight: number; budget_usd: number; cash_usd: number }[];
   positions: { leader: string; mint: string; amount: number; cost_usd: number; value_usd: number | null }[];
   curve: { ts: string; equity: number; benchmark: number }[];
+}
+/** What an agent can do right now (trades tab). */
+export interface Capability {
+  network: Network; real_money: boolean; kind: 'dca' | 'copy'; status: string;
+  /** The admin's kill switch for the network; null on paper. */
+  network_paused: boolean | null;
+  vault: { address: string; owner: string; active: boolean; interval_secs: number; max_usdc_per_trade: number; last_trade_ts: number; usdc: number; spendable_lamports: number } | null;
+  cash_usd: number;
+  /** On test networks `mirror` is the vault's mirror token for the mainnet `mint`. */
+  holdings: { mint: string; amount: number; mirror: string | null }[];
+  error: string | null;
+}
+export interface TradeRow {
+  ts: string; network: Network; side: 'buy' | 'sell'; mint: string | null; tokens: number | null; usd: number | null; price: number | null;
+  leader: string | null; leader_signature: string | null; tx_signature: string | null; note: string | null;
 }
 export interface ScriptCheck {
   ok: boolean; error?: string;
@@ -258,6 +273,9 @@ export const api = {
   paperStart: (id: string) => call<{ leaders: { wallet: string }[] }>('POST', `/api/agents/${id}/paper/start`),
   paperStop: (id: string) => call('POST', `/api/agents/${id}/paper/stop`),
   paperReset: (id: string) => call('POST', `/api/agents/${id}/paper/reset`),
+  trades: (id: string, page = 1, per_page = 20) => call<{ capability: Capability; trades: Paged<TradeRow> }>('GET', `/api/agents/${id}/trades?page=${page}&per_page=${per_page}`),
+  promote: (id: string, network: Network, owner_wallet?: string, confirm_real_money = false) =>
+    call<{ ok: boolean; network: Network; starting_usd: number; vault: string | null }>('POST', `/api/agents/${id}/promote`, { network, owner_wallet, confirm_real_money }),
   ledger: (id: string, page = 1, per_page = 25) => call<Paged<LedgerRow>>('GET', `/api/agents/${id}/ledger?page=${page}&per_page=${per_page}`),
   verifyLedger: (id: string) => call<{ ok: boolean; message: string; bad_seq: number | null; entries: number; head: string | null }>('GET', `/api/agents/${id}/ledger/verify`),
   exportLedger: (id: string) => call<unknown>('GET', `/api/agents/${id}/ledger/export`)

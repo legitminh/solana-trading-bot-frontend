@@ -2,8 +2,10 @@
   A copy-trading agent, in four pages:
   1. Set up     – guided steps for beginners, or every setting at once (advanced)
   2. Backtest   – walk-forward test against holding SOL, plus a hindsight replay
-  3. Paper trade – live copy trading with simulated money
-  4. Ledger     – every decision, hash-chained and signed by the agent's key
+  3. Trade      – live copy trading: simulated money on paper, a vault on a chain
+  4. Trades     – what the agent can do right now, and every trade it made
+  5. Ledger     – every decision, hash-chained and signed by the agent's key
+  The trade page also moves the agent between networks: paper → test → mainnet.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -14,15 +16,21 @@
   import Ext from './Ext.svelte';
   import Act from './Act.svelte';
   import EquityChart from './EquityChart.svelte';
+  import Trades from './Trades.svelte';
+  import Promote from './Promote.svelte';
   import Leaderboard from './Leaderboard.svelte';
   import Pager from './Pager.svelte';
-  import { api, type Agent, type Backtest, type CopyConfig, type CopyDefaults, type LedgerRow, type Paged, type PaperSummary, type ScriptCheck, type SimResult } from '../api';
+  import { api, type Agent, type NetworkInfo, type Backtest, type CopyConfig, type CopyDefaults, type LedgerRow, type Paged, type PaperSummary, type ScriptCheck, type SimResult } from '../api';
   import { money, pct, ratio, short, windowName } from '../format';
 
   let { agent, onchange }: { agent: Agent; onchange?: () => void } = $props();
 
-  type Tab = 'setup' | 'prove' | 'paper' | 'ledger';
-  const tabs: [Tab, string][] = [['setup', 'set up'], ['prove', 'backtest'], ['paper', 'paper trade'], ['ledger', 'ledger']];
+  type Tab = 'setup' | 'prove' | 'paper' | 'trades' | 'ledger';
+  const onPaper = $derived(agent.network === 'paper');
+  const tabs = $derived<[Tab, string][]>([['setup', 'set up'], ['prove', 'backtest'], ['paper', onPaper ? 'paper trade' : 'trade'], ['trades', 'trades'], ['ledger', 'ledger']]);
+  // "paper trading" on paper, "trading on devnet" on a chain.
+  const trading = $derived(onPaper ? 'paper trading' : `trading on ${agent.network}`);
+  let networks = $state<NetworkInfo[]>([]);
   // Initial page only; the user moves between pages afterwards.
   // svelte-ignore state_referenced_locally
   let tab = $state<Tab>(agent.paper_started_at ? 'paper' : 'setup');
@@ -61,6 +69,7 @@
       defaults = d;
       if (!cfg.window_days) cfg = structuredClone(d.default); // d is plain JSON here
     });
+    api.config().then((c) => (networks = c.networks)).catch(() => {});
     api.latestBacktest(agent.id).then((b) => { if (b) backtest = b.result; }).catch(() => {});
     refreshPaper();
     const t = setInterval(() => { if (tab === 'paper' || tab === 'ledger') { refreshPaper(); if (tab === 'ledger') loadLedger(); } }, 5000);
@@ -97,7 +106,7 @@
     cfg.leaders = r.leaders.map((l) => ({ wallet: l.wallet, weight: cfg.leaders.find((x) => x.wallet === l.wallet)?.weight ?? 1 }));
     await refreshPaper();
     onchange?.();
-  }, 'Paper trading started. The agent copies your leaders\' next trades as they happen.');
+  }, onPaper ? 'Paper trading started. The agent copies your leaders\' next trades as they happen.' : `Trading on ${agent.network} started. Each copy is a swap in the vault.`);
   const stop = () => act(async () => { await api.paperStop(agent.id); await refreshPaper(); onchange?.(); }, 'stopped. results and ledger are kept.');
   const reset = () => act(async () => { await api.paperReset(agent.id); await refreshPaper(); ledger = null; onchange?.(); }, 'cleared. starting again begins a new record.');
   const verify = () => act(async () => { verifyResult = await api.verifyLedger(agent.id); });
@@ -167,7 +176,7 @@
         { value: 'advanced', label: 'advanced', hint: 'every setting and custom code' }
       ]} />
     </div>
-    {#if running}<p class="notice">paper trading is running. stop it on the paper trade page to change the rules.</p>{/if}
+    {#if running}<p class="notice">{trading} is running. stop it on the trade page to change the rules.</p>{/if}
 
     <fieldset disabled={running}>
       {#if mode === 'guided'}
@@ -523,13 +532,17 @@
 <!-- ============================================================ 3 PAPER -->
 {#if tab === 'paper'}
   <section class="panel" aria-labelledby="paper-h">
-    <LineText><h2 id="paper-h">paper trading</h2></LineText>
-    <p class="small muted lead">the agent copies your leaders' real trades as they happen, using simulated money at live jupiter prices. each decision is written to the ledger and signed by the agent's key.</p>
+    <LineText><h2 id="paper-h">{trading}</h2></LineText>
+    {#if onPaper}
+      <p class="small muted lead">the agent copies your leaders' real trades as they happen, using simulated money at live jupiter prices. each decision is written to the ledger and signed by the agent's key.</p>
+    {:else}
+      <p class="small muted lead">the agent copies your leaders' real trades as they happen, as swaps inside its {agent.network} vault{agent.network === 'mainnet' ? ' with real money' : ' with test money at live jupiter prices'}. each decision is written to the ledger with its transaction and signed by the agent's key.</p>
+    {/if}
     <div class="nav">
       {#if running}
-        <Act run={stop}>stop paper trading</Act>
+        <Act run={stop}>stop {trading}</Act>
       {:else}
-        <Act run={start}>{paper?.started_at ? 'resume paper trading' : 'start paper trading'}</Act>
+        <Act run={start}>{paper?.started_at ? `resume ${trading}` : `start ${trading}`}</Act>
         {#if paper?.started_at}<Act run={reset}>clear results and start over</Act>{/if}
       {/if}
     </div>
@@ -562,6 +575,14 @@
       <p class="small muted">not started. starting uses the rules from set up{pickMode === 'auto' ? `, and picks today's top ${cfg.max_leaders} wallets` : ''}.</p>
     {/if}
   </section>
+  {#if networks.length}
+    <Promote {agent} {networks} {running} onchange={() => { refreshPaper(); onchange?.(); }} />
+  {/if}
+{/if}
+
+<!-- ============================================================ TRADES -->
+{#if tab === 'trades'}
+  {#if networks.length}<Trades {agent} {networks} {onchange} />{:else}<p class="small muted">loading…</p>{/if}
 {/if}
 
 <!-- ============================================================ 4 LEDGER -->
@@ -575,7 +596,7 @@
     <div class="nav"><Act run={verify}>verify the ledger</Act><Act run={exportLedger}>download for independent checking</Act></div>
     {#if verifyResult}<p class="notice" class:ok={verifyResult.ok} class:error={!verifyResult.ok} role="status">{verifyResult.ok ? '✓ ' : '✗ '}{verifyResult.message}</p>{/if}
     {#if ledger}
-      {#if ledger.items.length === 0}<p class="small muted">empty: start paper trading to begin the record.</p>{:else}
+      {#if ledger.items.length === 0}<p class="small muted">empty: start {trading} to begin the record.</p>{:else}
         <div class="scroll">
           <table class="small mono-nums">
             <thead><tr><th>#</th><th>when</th><th>what</th><th>token</th><th>usd</th><th>price</th><th>note</th><th>hash</th></tr></thead>

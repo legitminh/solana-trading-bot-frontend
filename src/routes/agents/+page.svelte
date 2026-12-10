@@ -105,9 +105,9 @@
           <h2><span class="dot" class:running={agent.status === 'running'} aria-hidden="true"></span>{agent.name}</h2>
         </LineText>
         <dl class="rows small mono-nums">
-          <dt>type</dt><dd>{agent.kind === 'copy' ? 'copy trading (paper)' : 'timed USDC buys (vault)'}</dd>
+          <dt>type</dt><dd>{agent.kind === 'copy' ? 'copy trading' : 'timed USDC buys (vault)'}</dd>
           {#if agent.kind === 'copy'}
-            <dt>status</dt><dd>{agent.status === 'running' ? 'paper trading' : agent.paper_started_at ? 'stopped' : 'not started'}</dd>
+            <dt>status</dt><dd>{agent.status === 'running' ? (agent.network === 'paper' ? 'paper trading' : `trading on ${agent.network}`) : agent.paper_started_at ? 'stopped' : 'not started'}</dd>
             <dt>copying</dt><dd>{agent.copy_config?.leaders.length ? `${agent.copy_config.leaders.length} wallets` : `top ${agent.copy_config?.max_leaders ?? 3} when started`}</dd>
           {:else}
           <dt>status</dt><dd>{agent.status === 'running' ? `running every ${every(agent.interval_secs)}` : agent.vault ? 'paused' : 'not funded'}</dd>

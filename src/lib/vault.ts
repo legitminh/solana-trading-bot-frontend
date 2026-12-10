@@ -23,7 +23,8 @@ const IX = {
   configure: [245, 7, 108, 117, 95, 196, 54, 217],
   withdraw: [183, 18, 70, 156, 148, 109, 161, 34],
   close_vault: [141, 103, 17, 126, 72, 75, 29, 29],
-  withdraw_token: [136, 235, 181, 5, 101, 109, 57, 81]
+  withdraw_token: [136, 235, 181, 5, 101, 109, 57, 81],
+  buy_test_usdc: [114, 242, 188, 221, 83, 108, 134, 98]
 } as const;
 
 const addr = getAddressEncoder();
@@ -79,6 +80,16 @@ export async function configureIx(p: Program, owner: Address, agent: Address, in
 
 export async function withdrawIx(p: Program, owner: Address, agent: Address, lamports: bigint): Promise<Instruction> {
   return { programAddress: p.programId, accounts: [ws(owner), w(await vaultPda(p, owner, agent))], data: data('withdraw', lamports) };
+}
+
+/** Test networks: the owner pays `lamports` of SOL and the vault gets mock USDC at the network's SOL price. */
+export async function buyTestUsdcIx(p: Program, owner: Address, agent: Address, lamports: bigint): Promise<Instruction> {
+  const vault = await vaultPda(p, owner, agent);
+  return {
+    programAddress: p.programId,
+    accounts: [ws(owner), r(vault), w(await configPda(p)), w(p.usdcMint), w(await ata(vault, p.usdcMint)), r(TOKEN_PROGRAM), r(SYSTEM_PROGRAM)],
+    data: data('buy_test_usdc', lamports)
+  };
 }
 
 /** Owner sends `amount` USDC base units from their wallet into the vault (a plain SPL transfer). */

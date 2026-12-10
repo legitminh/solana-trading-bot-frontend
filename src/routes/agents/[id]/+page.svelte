@@ -8,7 +8,8 @@
   import Go from '../../../lib/components/Go.svelte';
   import Act from '../../../lib/components/Act.svelte';
   import CopyAgent from '../../../lib/components/CopyAgent.svelte';
-  import { api, forNetwork, type Agent, type AgentEvent, type PublicConfig } from '../../../lib/api';
+  import Trades from '../../../lib/components/Trades.svelte';
+  import { api, forNetwork, type Agent, type AgentEvent, type NetworkInfo, type PublicConfig } from '../../../lib/api';
   import { requireUser } from '../../../lib/session';
   import { walletState, connect, disconnect, signTransaction, isMobile, phantomBrowseLink } from '../../../lib/wallet.svelte';
   import { buildTransaction, connectRpc, closeVaultIx, configureIx, createVaultIx, depositIx, sendSigned, solToLamports, withdrawIx, type Program, type Rpc } from '../../../lib/vault';
@@ -19,6 +20,7 @@
   let agent = $state<Agent | null>(null);
   let events = $state<AgentEvent[]>([]);
   let config = $state<PublicConfig | null>(null);
+  let networks = $state<NetworkInfo[]>([]);
   let rpc: Rpc | null = null;
   let program = $state<Program | null>(null);
   let walletLamports = $state<bigint | null>(null);
@@ -64,6 +66,7 @@
     requireUser().then(async (user) => {
       if (!user) return;
       const all = await api.config();
+      networks = all.networks;
       await refresh();
       // Phantom, the RPC and the program all follow the network this agent lives on.
       config = agent ? forNetwork(all, agent.network) : all;
@@ -184,7 +187,7 @@
       </LineText>
       {#if agent.kind === 'copy'}
         <dl class="rows small mono-nums">
-          <dt>type</dt><dd>copies strong wallets · paper trading with simulated money</dd>
+          <dt>type</dt><dd>copies strong wallets · {agent.network === 'paper' ? 'paper trading with simulated money' : agent.network === 'mainnet' ? 'trading from a mainnet vault with real money' : `trading from a ${agent.network} vault with test money`}</dd>
           <dt>agent key</dt><dd>{agent.pubkey}</dd>
         </dl>
       {:else}
@@ -322,6 +325,8 @@
           <p class="small muted">closing sends every sol and usdc in the vault back to your wallet.</p>
         {/if}
       </section>
+
+      {#if networks.length}<Trades {agent} {networks} onchange={refresh} />{/if}
 
       <!-- Activity -->
       <section class="panel" aria-labelledby="log-h">
