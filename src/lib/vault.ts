@@ -22,7 +22,8 @@ const IX = {
   deposit: [242, 35, 198, 137, 82, 225, 242, 182],
   configure: [245, 7, 108, 117, 95, 196, 54, 217],
   withdraw: [183, 18, 70, 156, 148, 109, 161, 34],
-  close_vault: [141, 103, 17, 126, 72, 75, 29, 29]
+  close_vault: [141, 103, 17, 126, 72, 75, 29, 29],
+  withdraw_token: [136, 235, 181, 5, 101, 109, 57, 81]
 } as const;
 
 const addr = getAddressEncoder();
@@ -78,6 +79,26 @@ export async function configureIx(p: Program, owner: Address, agent: Address, in
 
 export async function withdrawIx(p: Program, owner: Address, agent: Address, lamports: bigint): Promise<Instruction> {
   return { programAddress: p.programId, accounts: [ws(owner), w(await vaultPda(p, owner, agent))], data: data('withdraw', lamports) };
+}
+
+/** Owner sends `amount` USDC base units from their wallet into the vault (a plain SPL transfer). */
+export async function depositUsdcIx(p: Program, owner: Address, agent: Address, amount: bigint): Promise<Instruction> {
+  const out = new Uint8Array(10);
+  out[0] = 12; // TransferChecked
+  new DataView(out.buffer).setBigUint64(1, amount, true);
+  out[9] = 6; // USDC decimals
+  const vault = await vaultPda(p, owner, agent);
+  return { programAddress: TOKEN_PROGRAM, accounts: [w(await ata(owner, p.usdcMint)), r(p.usdcMint), w(await ata(vault, p.usdcMint)), { address: owner, role: AccountRole.READONLY_SIGNER }], data: out };
+}
+
+/** Owner withdraws `amount` of any token the vault holds; `close` also closes the vault's account for it. */
+export async function withdrawTokenIx(p: Program, owner: Address, agent: Address, mint: Address, amount: bigint, close: boolean): Promise<Instruction> {
+  const vault = await vaultPda(p, owner, agent);
+  return {
+    programAddress: p.programId,
+    accounts: [ws(owner), r(vault), r(mint), w(await ata(vault, mint)), w(await ata(owner, mint)), r(TOKEN_PROGRAM), r(ATA_PROGRAM), r(SYSTEM_PROGRAM)],
+    data: data('withdraw_token', amount, close)
+  };
 }
 
 export async function closeVaultIx(p: Program, owner: Address, agent: Address): Promise<Instruction> {
