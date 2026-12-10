@@ -98,10 +98,10 @@ try {
   await shot(page, '10-ledger', true);
 
   step('advanced mode with a script');
-  await page.getByRole('button', { name: /3 paper trade/ }).click();
+  await page.getByRole('button', { name: /3 portfolio/ }).click();
   await press(page, /stop paper trading/);
   await see(page, 'stopped.');
-  await page.getByRole('button', { name: /1 set up/ }).click();
+  await page.getByRole('button', { name: /1 config/ }).click();
   await page.getByText('detail:').first().click();
   await press(page, /advanced/);
   await page.getByText('strategy:').first().click();

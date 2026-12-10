@@ -1,11 +1,10 @@
 <!--
   A copy-trading agent, in four pages:
-  1. Set up     – guided steps for beginners, or every setting at once (advanced)
+  1. Config     – where it trades (paper → test network → mainnet), then its rules:
+                  guided steps for beginners, or every setting at once (advanced)
   2. Backtest   – walk-forward test against holding SOL, plus a hindsight replay
-  3. Trade      – live copy trading: simulated money on paper, a vault on a chain
-  4. Trades     – what the agent can do right now, and every trade it made
-  5. Ledger     – every decision, hash-chained and signed by the agent's key
-  The trade page also moves the agent between networks: paper → test → mainnet.
+  3. Portfolio  – start/stop, results, holdings, what the vault allows, trade history
+  4. Ledger     – every decision, hash-chained and signed by the agent's key
 -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
@@ -25,15 +24,15 @@
 
   let { agent, onchange }: { agent: Agent; onchange?: () => void } = $props();
 
-  type Tab = 'setup' | 'prove' | 'paper' | 'trades' | 'ledger';
+  type Tab = 'setup' | 'prove' | 'portfolio' | 'ledger';
   const onPaper = $derived(agent.network === 'paper');
-  const tabs = $derived<[Tab, string][]>([['setup', 'set up'], ['prove', 'backtest'], ['paper', onPaper ? 'paper trade' : 'trade'], ['trades', 'trades'], ['ledger', 'ledger']]);
+  const tabs: [Tab, string][] = [['setup', 'config'], ['prove', 'backtest'], ['portfolio', 'portfolio'], ['ledger', 'ledger']];
   // "paper trading" on paper, "trading on devnet" on a chain.
   const trading = $derived(onPaper ? 'paper trading' : `trading on ${agent.network}`);
   let networks = $state<NetworkInfo[]>([]);
   // Initial page only; the user moves between pages afterwards.
   // svelte-ignore state_referenced_locally
-  let tab = $state<Tab>(agent.paper_started_at ? 'paper' : 'setup');
+  let tab = $state<Tab>(agent.paper_started_at ? 'portfolio' : 'setup');
   let mode = $state<'guided' | 'advanced'>('guided');
   let step = $state(1);
   const steps = ['starting point', 'strong performance', 'leaders and weights', 'trade rules'];
@@ -88,7 +87,7 @@
     api.config().then((c) => (networks = c.networks)).catch(() => {});
     api.latestBacktest(agent.id).then((b) => { if (b) backtest = b.result; }).catch(() => {});
     refreshPaper();
-    const t = setInterval(() => { if (tab === 'paper' || tab === 'ledger') { refreshPaper(); if (tab === 'ledger') loadLedger(); } }, 5000);
+    const t = setInterval(() => { if (tab === 'portfolio' || tab === 'ledger') { refreshPaper(); if (tab === 'ledger') loadLedger(); } }, 5000);
     return () => clearInterval(t);
   });
 
@@ -184,6 +183,9 @@
 
 <!-- ============================================================ 1 SET UP -->
 {#if tab === 'setup'}
+  {#if networks.length}
+    <Promote {agent} {networks} {running} onchange={() => { refreshPaper(); onchange?.(); }} />
+  {/if}
   <section class="panel" aria-labelledby="setup-h">
     <LineText><h2 id="setup-h">copy rules</h2></LineText>
     <div class="setting">
@@ -192,7 +194,7 @@
         { value: 'advanced', label: 'advanced', hint: 'every setting and custom code' }
       ]} />
     </div>
-    {#if running}<p class="notice">{trading} is running. stop it on the trade page to change the rules.</p>{/if}
+    {#if running}<p class="notice">{trading} is running. stop it on the portfolio page to change the rules or the network.</p>{/if}
 
     <fieldset disabled={running}>
       {#if mode === 'guided'}
@@ -483,7 +485,7 @@
 
       <h3>read before trusting this</h3>
       <ul class="small muted">{#each backtest.notes as n}<li>{n}</li>{/each}</ul>
-      <LineText><Button on_close={() => (tab = 'paper')}>next: try it with paper money →</Button></LineText>
+      <LineText><Button on_close={() => (tab = 'portfolio')}>{onPaper ? 'next: try it with paper money →' : `next: trade on ${agent.network} →`}</Button></LineText>
     {/if}
   </section>
 {/if}
@@ -565,7 +567,7 @@
 {/snippet}
 
 <!-- ============================================================ 3 PAPER -->
-{#if tab === 'paper'}
+{#if tab === 'portfolio'}
   <section class="panel" aria-labelledby="paper-h">
     <LineText><h2 id="paper-h">{trading}</h2></LineText>
     {#if onPaper}
@@ -578,7 +580,8 @@
         <Act run={stop}>stop {trading}</Act>
       {:else}
         <Act run={start}>{paper?.started_at ? `resume ${trading}` : `start ${trading}`}</Act>
-        {#if paper?.started_at}<Act run={reset}>clear results and start over</Act>{/if}
+        <!-- On a chain the vault holds the money, so only a paper record can be wiped. -->
+        {#if paper?.started_at && onPaper}<Act run={reset}>clear results and start over</Act>{/if}
       {/if}
     </div>
     {#if paper?.started_at}
@@ -592,32 +595,26 @@
         since {new Date(paper.started_at).toLocaleString()} · {paper.counts.buy ?? 0} buys · {paper.counts.sell ?? 0} sells · {paper.counts.skip ?? 0} skipped · {money(paper.fees_usd, 2)} fees
         · {running ? 'running' : 'stopped'}
       </p>
-      <EquityChart points={paper.curve.map((p) => ({ x: p.ts, a: p.equity, b: p.benchmark }))} label="paper balance vs holding sol" a="copying" />
+      <EquityChart points={paper.curve.map((p) => ({ x: p.ts, a: p.equity, b: p.benchmark }))} label="{onPaper ? 'paper balance' : `${agent.network} vault balance`} vs holding sol" a="copying" />
       <h3>budgets per wallet</h3>
       <table class="small mono-nums">
         <thead><tr><th>wallet</th><th>share</th><th>budget</th><th>cash now</th></tr></thead>
         <tbody>{#each paper.lanes as l}<tr><td><Go href="/wallets/{l.leader}">{short(l.leader)}</Go></td><td>{ratio(l.weight)}</td><td>{money(l.budget_usd)}</td><td>{money(l.cash_usd, 2)}</td></tr>{/each}</tbody>
       </table>
-      <h3>open positions</h3>
+      <h3>holdings</h3>
       {#if paper.positions.length === 0}<p class="small muted">none right now.</p>{:else}
         <table class="small mono-nums">
-          <thead><tr><th>token</th><th>copied from</th><th>cost</th><th>value now</th></tr></thead>
-          <tbody>{#each paper.positions as p}<tr><td>{short(p.mint)}</td><td>{short(p.leader)}</td><td>{money(p.cost_usd, 2)}</td>
+          <thead><tr><th>token</th><th>amount</th><th>copied from</th><th>cost</th><th>value now</th></tr></thead>
+          <tbody>{#each paper.positions as p}<tr><td><Ext href="https://solscan.io/token/{p.mint}">{short(p.mint)}</Ext></td><td>{p.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })}</td><td>{short(p.leader)}</td><td>{money(p.cost_usd, 2)}</td>
             <td class:gain={(p.value_usd ?? 0) > p.cost_usd} class:loss={(p.value_usd ?? 0) < p.cost_usd}>{p.value_usd == null ? 'no price' : money(p.value_usd, 2)}</td></tr>{/each}</tbody>
         </table>
       {/if}
     {:else}
-      <p class="small muted">not started. starting uses the rules from set up{pickMode === 'auto' ? `, and picks today's top ${cfg.max_leaders} wallets` : ''}.</p>
+      <p class="small muted">not started. starting uses the rules and network from config{pickMode === 'auto' ? `, and picks today's top ${cfg.max_leaders} wallets` : ''}.</p>
     {/if}
   </section>
-  {#if networks.length}
-    <Promote {agent} {networks} {running} onchange={() => { refreshPaper(); onchange?.(); }} />
-  {/if}
-{/if}
-
-<!-- ============================================================ TRADES -->
-{#if tab === 'trades'}
-  {#if networks.length}<Trades {agent} {networks} {onchange} />{:else}<p class="small muted">loading…</p>{/if}
+  <!-- Open positions above stand for holdings; this adds the vault's limits and the trade history. -->
+  {#if networks.length}<Trades {agent} {networks} {onchange} showHoldings={false} />{/if}
 {/if}
 
 <!-- ============================================================ 4 LEDGER -->

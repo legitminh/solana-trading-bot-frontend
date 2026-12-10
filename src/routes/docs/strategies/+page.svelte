@@ -34,9 +34,9 @@
       <ol>
         <li>On wallet rankings, track a few wallets whose trading you want to evaluate. Tallyhand reads up to 15 months of their swaps.</li>
         <li>Create an agent and choose <b>Copy strong wallets</b>.</li>
-        <li>In <b>Set up</b>, pick the <b>Balanced</b> preset and walk through the four steps. Each setting shows what it means in dollars.</li>
+        <li>In <b>Config</b>, pick the <b>Balanced</b> preset and walk through the four steps. Each setting shows what it means in dollars.</li>
         <li>In <b>Backtest</b>, run the test. If it does not beat holding SOL, change the rules and test again.</li>
-        <li>In <b>Paper trade</b>, start with simulated money. Come back after a few weeks and compare against SOL.</li>
+        <li>In <b>Portfolio</b>, start with simulated money. Come back after a few weeks and compare against SOL.</li>
         <li>When you trust it, move it to a test network and then mainnet: see <Go href="/docs/agents">running agents</Go>.</li>
       </ol>
     </section>
@@ -59,7 +59,7 @@
 
     <section id="code" class="panel">
       <h2>3. custom strategies in code</h2>
-      <p>In <b>Set up</b>, switch to <b>Advanced</b> and choose <b>script</b>. Scripts are written in Rhai, a small language that looks like Rust. Define one function, which runs on every signal:</p>
+      <p>In <b>Config</b>, switch to <b>Advanced</b> and choose <b>script</b>. Scripts are written in Rhai, a small language that looks like Rust. Define one function, which runs on every signal:</p>
       <LineText><Ext href="https://rhai.rs/book/">rhai language book</Ext></LineText>
       <pre><code>fn on_signal(signal, book, plan) {'{'}
     // return () to keep the plan

@@ -97,7 +97,7 @@ try {
   await shot(page, '04-agents');
   await button(page, /open agent$/).click();
   await page.waitForURL('**/agents/*');
-  await button(page, /1 set up$/).click();
+  await button(page, /1 config$/).click();
   await page.getByText('detail:').first().click();
   const overlay = page.locator('.subkeyframe-overlay');
   await overlay.first().waitFor();

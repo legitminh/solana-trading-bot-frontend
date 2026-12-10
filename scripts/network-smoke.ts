@@ -1,4 +1,4 @@
-// Moving a copy agent between networks in Chrome, and its trades tab.
+// Moving a copy agent between networks in Chrome (config), and its portfolio.
 // A stand-in "Phantom" (Wallet Standard, Ed25519 in WebCrypto) signs with a
 // throwaway key, so the app's real transactions are built, signed and sent.
 // Needs a validator with the vault program, the API on it, and the app:
@@ -101,15 +101,17 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${app}/agents/${agent.id}`);
 
-  step('the trades tab on paper');
-  await press(page, /4 trades/);
+  step('the portfolio on paper');
+  await press(page, /3 portfolio/);
   await see(page, 'what this agent can do');
   await see(page, 'paper · simulated money');
   await see(page, 'move any real or test funds');
-  await shot(page, '01-trades-paper');
+  await shot(page, '01-portfolio-paper');
 
-  step('move up to localnet: one approval creates, funds and turns on the vault');
-  await press(page, /3 paper trade/);
+  step('config: move up to localnet; one approval creates, funds and turns on the vault');
+  await press(page, /1 config/);
+  await see(page, /devnet \(test money\)/);
+  await see(page, /mainnet \(real money\)/);
   await see(page, /paper \(simulated\) · here/);
   await press(page, /move up to localnet/);
   // The page reconnects an approved wallet silently; otherwise connect it.
@@ -130,19 +132,19 @@ try {
   assert(moved.network === 'localnet' && moved.vault?.active, 'the agent is on localnet with its vault on');
   assert(moved.vault.usdc_balance > 0 && moved.vault.owner === wallet, `the vault holds ${moved.vault.usdc_balance / 1e6} test USDC and belongs to the wallet`);
   await see(page, /localnet \(test money\) · here/);
-  await see(page, 'trading on localnet');
 
-  step('the trades tab on localnet');
-  await press(page, /4 trades/);
+  step('the portfolio on localnet');
+  await press(page, /3 portfolio/);
+  await see(page, 'trading on localnet');
   await see(page, 'localnet · test money');
   await see(page, 'at most 1.00 USDC');
   await see(page, /send funds anywhere but the vault/);
   await see(page, 'turn the vault off');
   const ledger = await call(token, 'GET', `/api/agents/${agent.id}/ledger`);
   assert(ledger.items[0].kind === 'promote' && ledger.items[0].network === 'localnet', 'the ledger records the promotion');
-  await shot(page, '03-trades-localnet');
+  await shot(page, '03-portfolio-localnet');
 
-  step('the owner turns the vault off from the trades tab');
+  step('the owner turns the vault off from the portfolio');
   await press(page, /turn the vault off/);
   await see(page, 'vault off: the agent can no longer trade.', 60_000);
   assert(!(await call(token, 'GET', `/api/agents/${agent.id}`)).vault.active, 'the vault is off on-chain');
@@ -150,12 +152,12 @@ try {
   step('phone width: no sideways scroll');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the trades tab fits a phone');
-  await shot(page, '04-trades-390');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the portfolio fits a phone');
+  await shot(page, '04-portfolio-390');
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  step('back to paper');
-  await press(page, /3 trade/);
+  step('back to paper, from config');
+  await press(page, /1 config/);
   await press(page, /move to paper/);
   await press(page, /move back to paper/);
   await see(page, /moved back to paper/);

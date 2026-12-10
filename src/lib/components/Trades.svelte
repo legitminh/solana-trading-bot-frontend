@@ -1,7 +1,8 @@
 <!--
-  An agent's trades tab: what it can do right now (network, money, vault limits,
-  holdings, and plain can/cannot rules), then every trade it made, each linked to
-  its own transaction and, for copies, the leader's.
+  What an agent can do right now (network, money, vault limits, holdings, and
+  plain can/cannot rules), then its trade history, each trade linked to its own
+  transaction and, for copies, the leader's. Part of a copy agent's portfolio
+  page, and of a timed-buy agent's page.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -16,7 +17,11 @@
   import { configureIx, withdrawTokenIx } from '../vault';
   import { every, explorer, money, short, usdc } from '../format';
 
-  let { agent, networks, onchange }: { agent: Agent; networks: NetworkInfo[]; onchange?: () => void } = $props();
+  let { agent, networks, onchange, showHoldings = true }: {
+    agent: Agent; networks: NetworkInfo[]; onchange?: () => void;
+    /** Off where the page already lists the positions (a copy agent's portfolio). */
+    showHoldings?: boolean;
+  } = $props();
 
   let capability = $state<Capability | null>(null);
   let trades = $state<Paged<TradeRow> | null>(null);
@@ -128,7 +133,7 @@
       </div>
     </div>
 
-    {#if c.holdings.length}
+    {#if showHoldings && c.holdings.length}
       <LineText><h3>holding</h3></LineText>
       <ul class="small mono-nums holdings">
         {#each c.holdings as h}
@@ -151,7 +156,7 @@
 </section>
 
 <section class="panel" aria-labelledby="trades-h">
-  <LineText><h2 id="trades-h">trades</h2></LineText>
+  <LineText><h2 id="trades-h">trade history</h2></LineText>
   {#if trades && trades.items.length}
     <div class="scroll">
       <table class="small mono-nums">

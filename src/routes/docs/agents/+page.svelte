@@ -31,9 +31,9 @@
       <LineText><Go href="/agents">open agents</Go></LineText>
       <ol>
         <li>On <b>agents</b>, press <b>new agent</b>, choose <b>copy strong wallets</b> and create it.</li>
-        <li>In <b>set up</b>, pick a preset and walk through the steps. Each setting says what it means in dollars.</li>
+        <li>In <b>config</b>, leave <b>where it trades</b> on paper, pick a preset and walk through the steps. Each setting says what it means in dollars.</li>
         <li>In <b>backtest</b>, run it. Click any ▲ or ▼ on the chart to see the leader's trade behind that copy.</li>
-        <li>In <b>paper trade</b>, press <b>start paper trading</b>. Check <b>trades</b> after a few days.</li>
+        <li>In <b>portfolio</b>, press <b>start paper trading</b>. Come back after a few days: it shows the results, holdings and trade history.</li>
       </ol>
       <p class="muted">Nothing on paper can move money. Leave it running until you trust the results.</p>
     </section>
@@ -43,10 +43,10 @@
       <ol>
         <li>Install <Ext href="https://phantom.com/download">Phantom</Ext>. In Phantom: settings → developer settings → turn on testnet mode → pick <b>Solana Devnet</b>.</li>
         <li>Get free test SOL at the <Ext href="https://faucet.solana.com">devnet faucet</Ext> for your Phantom address.</li>
-        <li>On the agent's <b>paper trade</b> page, press <b>stop paper trading</b>.</li>
-        <li>Under <b>network</b>, press <b>move up to devnet</b>, choose how much test SOL to turn into test USDC, and press <b>set up the vault and move to devnet</b>.</li>
+        <li>In <b>portfolio</b>, press <b>stop paper trading</b>.</li>
+        <li>In <b>config</b>, under <b>where it trades</b>, press <b>move up to devnet</b>, choose how much test SOL to turn into test USDC, and press <b>set up the vault and move to devnet</b>.</li>
         <li>Approve once in Phantom. That creates the agent's vault, funds it and turns it on.</li>
-        <li>Press <b>start trading on devnet</b>. In <b>trades</b>, every copy links to its devnet transaction.</li>
+        <li>In <b>portfolio</b>, press <b>start trading on devnet</b>. Its trade history links every copy to its devnet transaction.</li>
       </ol>
       <p class="muted">Devnet copies are swaps inside your vault at live mainnet prices, so results read like real trading without risking anything.</p>
     </section>
@@ -55,10 +55,10 @@
       <h2>3. copy agent on mainnet (real money)</h2>
       <ol>
         <li>In Phantom, turn testnet mode off. Have some USDC in the wallet.</li>
-        <li>Stop the agent, then under <b>network</b> press <b>move up to mainnet</b>.</li>
+        <li>Stop the agent in <b>portfolio</b>, then in <b>config</b> under <b>where it trades</b> press <b>move up to mainnet</b>.</li>
         <li>Choose how much USDC to put in the vault. Start small.</li>
         <li>Turn on <b>i understand this agent will trade real money</b>, press <b>set up the vault and move to mainnet</b>, and approve in Phantom.</li>
-        <li>Press <b>start trading on mainnet</b>.</li>
+        <li>In <b>portfolio</b>, press <b>start trading on mainnet</b>.</li>
       </ol>
       <p class="muted">
         The vault, not Tallyhand, holds your money. The agent can only swap between USDC and tokens inside it, at most 1 USDC per buy,
@@ -71,17 +71,17 @@
       <ol>
         <li>On <b>agents</b>, press <b>new agent</b>, choose <b>buy usdc on a timer</b> and pick a network.</li>
         <li>Open it, press <b>connect phantom</b> (on the same network), choose the SOL to deposit and how often to buy, then press <b>create vault and deposit</b>.</li>
-        <li>Press <b>run agent</b>. It buys up to 1 USDC with the vault's SOL each interval; <b>trades</b> lists every buy with its transaction.</li>
+        <li>Press <b>run agent</b>. It buys up to 1 USDC with the vault's SOL each interval; its <b>trade history</b> lists every buy with its transaction.</li>
       </ol>
     </section>
 
     <section class="panel">
       <h2>5. stopping and getting your money back</h2>
       <ul>
-        <li><b>Stop</b> the agent on its trade page: it stops copying. The vault keeps its funds.</li>
-        <li>In <b>trades</b>, <b>turn the vault off</b> blocks every agent trade on-chain, even if the agent were running.</li>
-        <li>In <b>trades</b>, <b>withdraw</b> sends the vault's USDC back to your wallet.</li>
-        <li><b>Move back to paper</b> returns a copy agent to simulated money. Its vault stays yours until you withdraw.</li>
+        <li><b>Stop</b> the agent in <b>portfolio</b>: it stops copying. The vault keeps its funds.</li>
+        <li>In <b>portfolio</b>, <b>turn the vault off</b> blocks every agent trade on-chain, even if the agent were running.</li>
+        <li>In <b>portfolio</b>, <b>withdraw</b> sends the vault's USDC back to your wallet.</li>
+        <li>In <b>config</b>, <b>move back to paper</b> returns a copy agent to simulated money. Its vault stays yours until you withdraw.</li>
         <li>A timed-buy agent's page has <b>close vault</b>, which returns all its SOL and USDC at once.</li>
       </ul>
       <LineText><Go href="/docs/strategies">copy trading guide</Go></LineText>

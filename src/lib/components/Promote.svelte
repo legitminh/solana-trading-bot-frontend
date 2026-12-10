@@ -22,9 +22,14 @@
   const INTERVAL = 10n;
   const CAP = 1_000_000n;
 
-  // The ladder: paper, then test networks, then mainnet (only listed when the server enables it).
+  // The ladder: paper, then test networks, then mainnet. Devnet and mainnet are always
+  // shown so the path is clear; ones the server has not turned on say so. Localnet is a
+  // developer network, shown only when it runs.
   const order: Network[] = ['paper', 'localnet', 'devnet', 'mainnet'];
-  const ladder = $derived(order.filter((n) => networks.some((x) => x.network === n)));
+  const enabled = (n: Network) => networks.some((x) => x.network === n);
+  const ladder = $derived(order.filter((n) => enabled(n)));
+  const shown = $derived(order.filter((n) => n !== 'localnet' || enabled(n)));
+  const why = (n: Network) => (n === 'mainnet' ? 'not open yet on this server' : 'not set up on this server yet');
   const name = (n: Network) => (n === 'paper' ? 'paper (simulated)' : n === 'mainnet' ? 'mainnet (real money)' : `${n} (test money)`);
 
   // svelte-ignore state_referenced_locally
@@ -85,12 +90,12 @@
 </script>
 
 <section class="panel" aria-labelledby="move-h">
-  <LineText><h2 id="move-h">network</h2></LineText>
+  <LineText><h2 id="move-h">where it trades</h2></LineText>
   <p class="small muted lead">prove the rules with simulated money, then with test money on a test network, before trusting them with real money. the rules, backtests and ledger move with the agent.</p>
   <LineText><Go href="/docs/agents">step-by-step guide</Go></LineText>
   <ol class="ladder small" aria-label="networks">
-    {#each ladder as n}
-      <li class:here={n === agent.network}>{name(n)}{n === agent.network ? ' · here' : ''}</li>
+    {#each shown as n}
+      <li class:here={n === agent.network} class:off={!enabled(n)}>{name(n)}{n === agent.network ? ' · here' : enabled(n) ? '' : ` · ${why(n)}`}</li>
     {/each}
   </ol>
 
@@ -140,6 +145,7 @@
   .ladder li { color: var(--tertiary); }
   .ladder li + li::before { content: '→ '; }
   .ladder li.here { color: var(--primary); font-weight: 600; }
+  .ladder li.off { opacity: .6; }
   .row { display: flex; flex-wrap: wrap; gap: .2em calc(var(--min-box) / 2); margin: .4em 0; }
   .steps { padding-left: 1.4em; margin: .4em 0; }
   .steps li { margin: .3em 0; line-height: 1.9; }
