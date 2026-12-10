@@ -73,22 +73,22 @@
         </div>
         <div class="f">
           <span class="name">return at least</span>
-          <NumberBox bind:value={minRoiPct} min={0} max={1000} step={1} digits={0} label="minimum return in percent" width="6ch" format={(v) => `${v}%`} />
+          <NumberBox bind:value={minRoiPct} min={0} max={1000} step={1} digits={0} label="minimum return in percent" width="6ch" format={(v) => `${v}%`} autoSelectAllContent />
           <p class="hint">profit over the most money the wallet had in play.</p>
         </div>
         <div class="f">
           <span class="name">volume at least</span>
-          <NumberBox bind:value={minVolume} min={0} step={1} digits={0} label="minimum volume in usd" width="10ch" format={(v) => `$${v.toLocaleString('en-US')}`} />
+          <NumberBox bind:value={minVolume} min={0} step={1} digits={0} label="minimum volume in usd" width="10ch" format={(v) => `$${v.toLocaleString('en-US')}`} autoSelectAllContent />
         </div>
         <div class="f">
           <span class="name">at least</span>
-          <NumberBox bind:value={minTrades} min={0} step={1} label="minimum trades" width="6ch" />
+          <NumberBox bind:value={minTrades} min={0} step={1} label="minimum trades" width="6ch" autoSelectAllContent />
           <span class="name">trades</span>
           <p class="hint">fewer than about 20 trades is mostly luck.</p>
         </div>
         <div class="f">
           <span class="name">win rate at least</span>
-          <NumberBox bind:value={minWinPct} min={0} max={100} step={1} digits={0} label="minimum win rate in percent" width="6ch" format={(v) => `${v}%`} />
+          <NumberBox bind:value={minWinPct} min={0} max={100} step={1} digits={0} label="minimum win rate in percent" width="6ch" format={(v) => `${v}%`} autoSelectAllContent />
         </div>
         <div class="f">
           <LineTextBox bind:value={search} label="search label or address" placeholder="search label or address" />

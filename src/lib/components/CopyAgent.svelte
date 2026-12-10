@@ -213,7 +213,7 @@
     </div>
     <div class="setting">
       <span class="name">practice balance</span>
-      <NumberBox bind:value={cfg.starting_usd} min={10} step={1} digits={0} label="practice balance in usd" width="10ch" format={(v) => money(v)} onchange={save} />
+      <NumberBox bind:value={cfg.starting_usd} min={10} step={1} digits={0} label="practice balance in usd" width="10ch" format={(v) => money(v)} onchange={save} autoSelectAllContent />
       <p class="hint">paper trading starts with this much simulated money. no real funds move.</p>
     </div>
   </div>
@@ -242,14 +242,14 @@
       </div>
       <div class="setting">
         <span class="name">at least</span>
-        <NumberBox bind:value={cfg.min_trades} min={0} step={1} label="minimum trades" width="6ch" onchange={save} />
+        <NumberBox bind:value={cfg.min_trades} min={0} step={1} label="minimum trades" width="6ch" onchange={save} autoSelectAllContent />
         <span class="name">trades</span>
         <p class="hint">under about 20 trades, results are mostly luck.</p>
       </div>
       <div class="setting">
         <span class="name">win rate at least</span>
         <NumberBox value={Math.round(cfg.min_win_rate * 100)} min={0} max={100} step={1} label="minimum win rate in percent" width="6ch"
-          onchange={(v) => { cfg.min_win_rate = v / 100; save(); }} format={(v) => `${v}%`} />
+          onchange={(v) => { cfg.min_win_rate = v / 100; save(); }} format={(v) => `${v}%`} autoSelectAllContent />
         <p class="hint">0% keeps everyone. many profitable traders win under half their trades.</p>
       </div>
     </div>
@@ -263,7 +263,7 @@
     <h3>whom to copy, and how much each</h3>
     <div class="setting">
       <span class="name">copy</span>
-      <NumberBox bind:value={cfg.max_leaders} min={1} max={10} step={1} label="number of wallets to copy" width="4ch" onchange={save} />
+      <NumberBox bind:value={cfg.max_leaders} min={1} max={10} step={1} label="number of wallets to copy" width="4ch" onchange={save} autoSelectAllContent />
       <span class="name">{cfg.max_leaders === 1 ? 'wallet' : 'wallets'}</span>
       <p class="hint">more wallets spread the risk; each gets a smaller slice of your balance.</p>
     </div>
@@ -290,7 +290,7 @@
         {#each cfg.leaders as l, i (l.wallet)}
           <div class="setting">
             <span class="name">{short(l.wallet)} weight</span>
-            <NumberBox bind:value={cfg.leaders[i].weight} min={1} max={10} step={1} label="weight for {short(l.wallet)}" width="4ch" onchange={save} />
+            <NumberBox bind:value={cfg.leaders[i].weight} min={1} max={10} step={1} label="weight for {short(l.wallet)}" width="4ch" onchange={save} autoSelectAllContent />
           </div>
         {/each}
       </div>
@@ -313,7 +313,7 @@
     <div class="grid">
       <div class="setting">
         <span class="name">copy a buy only if it is at least</span>
-        <NumberBox bind:value={cfg.min_leader_trade_usd} min={0} step={1} digits={0} label="minimum leader trade in usd" width="8ch" format={(v) => money(v)} onchange={save} />
+        <NumberBox bind:value={cfg.min_leader_trade_usd} min={0} step={1} digits={0} label="minimum leader trade in usd" width="8ch" format={(v) => money(v)} onchange={save} autoSelectAllContent />
         <p class="hint">skips small test buys and dust. sells are always followed, so you are never stuck holding.</p>
       </div>
       <div class="setting">
@@ -326,16 +326,16 @@
       <div class="setting">
         <span class="name">{cfg.sizing === 'fixed_usd' ? 'amount' : 'percentage'}</span>
         <NumberBox bind:value={cfg.sizing_value} min={0.1} step={cfg.sizing === 'fixed_usd' ? 1 : 0.1} digits={cfg.sizing === 'fixed_usd' ? 0 : 1}
-          label={cfg.sizing === 'fixed_usd' ? 'copy amount in usd' : 'copy percentage'} width="8ch" format={(v) => (cfg.sizing === 'fixed_usd' ? money(v) : `${v}%`)} onchange={save} />
+          label={cfg.sizing === 'fixed_usd' ? 'copy amount in usd' : 'copy percentage'} width="8ch" format={(v) => (cfg.sizing === 'fixed_usd' ? money(v) : `${v}%`)} onchange={save} autoSelectAllContent />
       </div>
       <div class="setting">
         <span class="name">never spend more than</span>
-        <NumberBox bind:value={cfg.max_trade_usd} min={1} step={1} digits={0} label="maximum per trade in usd" width="8ch" format={(v) => money(v)} onchange={save} />
+        <NumberBox bind:value={cfg.max_trade_usd} min={1} step={1} digits={0} label="maximum per trade in usd" width="8ch" format={(v) => money(v)} onchange={save} autoSelectAllContent />
         <span class="name">per trade</span>
       </div>
       <div class="setting">
         <span class="name">most of a budget in one token</span>
-        <NumberBox bind:value={cfg.max_position_pct} min={1} max={100} step={1} digits={0} label="maximum position in percent" width="6ch" format={(v) => `${v}%`} onchange={save} />
+        <NumberBox bind:value={cfg.max_position_pct} min={1} max={100} step={1} digits={0} label="maximum position in percent" width="6ch" format={(v) => `${v}%`} onchange={save} autoSelectAllContent />
         <p class="hint">stops one token from taking over a budget when a leader buys it again and again.</p>
       </div>
       <div class="setting">
@@ -369,13 +369,13 @@
       <div class="grid">
         <div class="setting"><span class="name">slippage on buys</span>
           <NumberBox value={cfg.slippage_bps_buy / 100} min={0} max={50} step={0.1} digits={1} label="slippage on buys in percent" width="6ch"
-            onchange={(v) => { cfg.slippage_bps_buy = Math.round(v * 100); save(); }} format={(v) => `${v}%`} /></div>
+            onchange={(v) => { cfg.slippage_bps_buy = Math.round(v * 100); save(); }} format={(v) => `${v}%`} autoSelectAllContent /></div>
         <div class="setting"><span class="name">slippage on sells</span>
           <NumberBox value={cfg.slippage_bps_sell / 100} min={0} max={50} step={0.1} digits={1} label="slippage on sells in percent" width="6ch"
-            onchange={(v) => { cfg.slippage_bps_sell = Math.round(v * 100); save(); }} format={(v) => `${v}%`} /></div>
+            onchange={(v) => { cfg.slippage_bps_sell = Math.round(v * 100); save(); }} format={(v) => `${v}%`} autoSelectAllContent /></div>
         <div class="setting"><span class="name">fees per trade</span>
           <NumberBox value={cfg.fee_bps / 100} min={0} max={10} step={0.01} digits={2} label="fees per trade in percent" width="6ch"
-            onchange={(v) => { cfg.fee_bps = Math.round(v * 100); save(); }} format={(v) => `${v}%`} /></div>
+            onchange={(v) => { cfg.fee_bps = Math.round(v * 100); save(); }} format={(v) => `${v}%`} autoSelectAllContent /></div>
       </div>
       <p class="small muted">you trade after the leader, usually at a worse price. higher numbers here make results more realistic, not worse.</p>
     {/if}

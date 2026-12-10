@@ -13,17 +13,7 @@
     if (scheme) document.documentElement.dataset.theme = scheme;
     else delete document.documentElement.dataset.theme;
   });
-
-  // Entering a number box selects its number, so typing replaces it. NumberBox puts the
-  // cursor at the end and swaps the formatted text for the bare number just after focus,
-  // so select on the next frame, once that text is in place.
-  function selectNumber(event: FocusEvent) {
-    const t = event.target;
-    if (t instanceof HTMLTextAreaElement && t.closest('.keyflow-numberbox')) requestAnimationFrame(() => { if (document.activeElement === t) t.select(); });
-  }
 </script>
-
-<svelte:document onfocusin={selectNumber} />
 
 <!-- First-run defaults only: the user's saved theme, box size, keypath and
      scrolling choices (Settings) always win. -->

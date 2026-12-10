@@ -145,7 +145,7 @@
             { value: 'watch', label: 'watching a qualifying wallet' }, { value: 'follow', label: "an agent's leader" }
           ]} />
           <span class="f"><span class="name">at least</span>
-            <NumberBox bind:value={minUsd} min={0} step={1} digits={0} label="minimum trade size in usd" width="8ch" format={(v) => money(v)} /></span>
+            <NumberBox bind:value={minUsd} min={0} step={1} digits={0} label="minimum trade size in usd" width="8ch" format={(v) => money(v)} autoSelectAllContent /></span>
           <span class="f"><LineTextBox bind:value={wallet} label="search wallet" placeholder="search wallet or label" /></span>
         </div>
         {#if trades && trades.items.length}

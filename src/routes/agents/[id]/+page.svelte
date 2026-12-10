@@ -261,11 +261,11 @@
           <LineText><p class="small muted">create a vault for this agent and fund it in one phantom approval. the agent can only buy into the vault; you can withdraw or close it at any time.</p></LineText>
           <label class="field">
             <span>deposit (sol)</span>
-            <NumberBox bind:value={fundSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" />
+            <NumberBox bind:value={fundSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" autoSelectAllContent />
           </label>
           <label class="field">
             <span>wake every (seconds, at least {minInterval})</span>
-            <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" />
+            <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" autoSelectAllContent />
           </label>
           <LineText><Act run={createAndFund} disabled={!walletState.address}>create vault and deposit</Act></LineText>
           {#if !walletState.address}<p class="small muted">connect phantom above first.</p>{/if}
@@ -296,7 +296,7 @@
             <div>
             <label class="field">
               <span>wake every (seconds)</span>
-              <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" />
+              <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" autoSelectAllContent />
             </label>
             <LineText><Act run={saveInterval} disabled={!isOwner || intervalSecs === vault.interval_secs}>save interval</Act></LineText>
             </div>
@@ -304,7 +304,7 @@
 
             <label class="field">
               <span>deposit (sol)</span>
-              <NumberBox bind:value={depositSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" />
+              <NumberBox bind:value={depositSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" autoSelectAllContent />
             </label>
             <LineText><Act run={deposit} disabled={!isOwner}>deposit sol</Act></LineText>
             </div>
@@ -312,7 +312,7 @@
 
             <label class="field">
               <span>withdraw (sol)</span>
-              <NumberBox bind:value={withdrawSol} min={0.001} step={0.001} digits={3} label="withdraw in sol" width="12ch" />
+              <NumberBox bind:value={withdrawSol} min={0.001} step={0.001} digits={3} label="withdraw in sol" width="12ch" autoSelectAllContent />
             </label>
             <LineText><Act run={withdraw} disabled={!isOwner}>withdraw sol</Act></LineText>
             </div>
