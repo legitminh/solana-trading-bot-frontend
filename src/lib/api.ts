@@ -192,7 +192,11 @@ export interface Capability {
   network: Network; real_money: boolean; kind: 'dca' | 'copy'; status: string;
   /** The admin's kill switch for the network; null on paper. */
   network_paused: boolean | null;
-  vault: { address: string; owner: string; active: boolean; interval_secs: number; max_usdc_per_trade: number; last_trade_ts: number; usdc: number; spendable_lamports: number } | null;
+  vault: {
+    address: string; owner: string; active: boolean; interval_secs: number; max_usdc_per_trade: number; last_trade_ts: number; usdc: number; spendable_lamports: number;
+    /** The agent's own key, which pays its fees, and all gas it has taken from the vault. */
+    agent_lamports: number; total_gas_lamports: number;
+  } | null;
   cash_usd: number;
   /** On test networks `mirror` is the vault's mirror token for the mainnet `mint`. */
   holdings: { mint: string; amount: number; mirror: string | null }[];

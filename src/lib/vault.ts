@@ -82,6 +82,23 @@ export async function withdrawIx(p: Program, owner: Address, agent: Address, lam
   return { programAddress: p.programId, accounts: [ws(owner), w(await vaultPda(p, owner, agent))], data: data('withdraw', lamports) };
 }
 
+/**
+ * Gas: the agent pays its own fees, refilling its key from the vault's SOL when
+ * low. Setup puts GAS_DEPOSIT in the vault and starts the agent with GAS_START,
+ * enough for its first refill (the vault refills only keys under 0.005 SOL).
+ */
+export const GAS_DEPOSIT_SOL = 0.02;
+export const GAS_START_LAMPORTS = 3_000_000n;
+
+/** A plain SOL transfer from the owner's wallet (the agent's starting gas). */
+export function transferIx(from: Address, to: Address, lamports: bigint): Instruction {
+  const out = new Uint8Array(12);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 2, true); // SystemInstruction::Transfer
+  view.setBigUint64(4, lamports, true);
+  return { programAddress: SYSTEM_PROGRAM, accounts: [ws(from), w(to)], data: out };
+}
+
 /** Test networks: the owner pays `lamports` of SOL and the vault gets mock USDC at the network's SOL price. */
 export async function buyTestUsdcIx(p: Program, owner: Address, agent: Address, lamports: bigint): Promise<Instruction> {
   const vault = await vaultPda(p, owner, agent);

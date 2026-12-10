@@ -97,6 +97,7 @@
         <dt>cash</dt><dd>{usdc(vault.usdc)} USDC{c.kind === 'dca' ? ` · ${(vault.spendable_lamports / 1e9).toFixed(4)} SOL to convert` : ''}</dd>
         <dt>per trade</dt><dd>at most {usdc(vault.max_usdc_per_trade)} USDC</dd>
         <dt>between buys</dt><dd>at least {every(vault.interval_secs)}</dd>
+        <dt>gas</dt><dd>{(vault.agent_lamports / 1e9).toFixed(4)} SOL with the agent{c.kind === 'copy' ? ` · ${(vault.spendable_lamports / 1e9).toFixed(4)} SOL in the vault for refills` : ''} · {(vault.total_gas_lamports / 1e9).toFixed(4)} SOL used for fees so far</dd>
       {:else if c.network === 'paper'}
         <dt>cash</dt><dd>{money(c.cash_usd, 2)} simulated</dd>
       {:else}

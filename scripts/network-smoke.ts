@@ -131,6 +131,8 @@ try {
   const moved = await call(token, 'GET', `/api/agents/${agent.id}`);
   assert(moved.network === 'localnet' && moved.vault?.active, 'the agent is on localnet with its vault on');
   assert(moved.vault.usdc_balance > 0 && moved.vault.owner === wallet, `the vault holds ${moved.vault.usdc_balance / 1e6} test USDC and belongs to the wallet`);
+  const gas = await rpcCall('getBalance', [moved.pubkey, { commitment: 'confirmed' }]);
+  assert(gas.result?.value === 3_000_000 && moved.vault.spendable_lamports >= 20_000_000, `the agent starts with 0.003 SOL of gas and the vault holds ${moved.vault.spendable_lamports / 1e9} SOL for refills`);
   await see(page, /localnet \(test money\) · here/);
 
   step('the portfolio on localnet');
@@ -138,6 +140,7 @@ try {
   await see(page, 'trading on localnet');
   await see(page, 'localnet · test money');
   await see(page, 'at most 1.00 USDC');
+  await see(page, /0\.0030 SOL with the agent/);
   await see(page, /send funds anywhere but the vault/);
   await see(page, 'turn the vault off');
   const ledger = await call(token, 'GET', `/api/agents/${agent.id}/ledger`);

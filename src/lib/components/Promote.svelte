@@ -14,7 +14,7 @@
   import { api, type Agent, type Network, type NetworkInfo } from '../api';
   import { programFor, rpcFor, sendOn, vaultExists } from '../chain';
   import { connect, walletState } from '../wallet.svelte';
-  import { buyTestUsdcIx, configureIx, createVaultIx, depositUsdcIx, solToLamports } from '../vault';
+  import { buyTestUsdcIx, configureIx, createVaultIx, depositIx, depositUsdcIx, solToLamports, transferIx, GAS_DEPOSIT_SOL, GAS_START_LAMPORTS } from '../vault';
 
   let { agent, networks, running, onchange }: { agent: Agent; networks: NetworkInfo[]; running: boolean; onchange?: () => void } = $props();
 
@@ -37,6 +37,7 @@
   let fundSol = $state(0.5);
   let fundUsdc = $state(10);
   let confirmReal = $state(false);
+  let gasSol = $state(GAS_DEPOSIT_SOL);
   let error = $state('');
   let notice = $state('');
 
@@ -83,6 +84,9 @@
     } else if (fundSol > 0) {
       ixs.push(await buyTestUsdcIx(p, owner, agentKey, solToLamports(fundSol)));
     }
+    // Gas: SOL in the vault for the agent's fees, and a little to its key to start with.
+    if (gasSol > 0) ixs.push(await depositIx(p, owner, agentKey, solToLamports(gasSol)));
+    ixs.push(transferIx(owner, agentKey, GAS_START_LAMPORTS));
     ixs.push(await configureIx(p, owner, agentKey, INTERVAL, CAP, true));
     await sendOn(net, ixs);
     await api.promote(agent.id, target, owner, confirmReal);
@@ -133,6 +137,10 @@
             {#if target === 'devnet'}<Ext href="https://faucet.solana.com">devnet faucet</Ext>{/if}
           </li>
         {/if}
+        <li>
+          gas: <NumberBox bind:value={gasSol} min={0} step={0.01} digits={2} label="sol for gas" width="8ch" autoSelectAllContent /> SOL into the vault, plus 0.003 SOL to start.
+          the agent pays its own fees from this: about 0.00001 SOL a trade, plus about 0.002 SOL the first time it buys a new token (that token account's rent).
+        </li>
         <li>one approval creates the vault (if needed), funds it and turns it on. the agent can only trade inside it, and you can withdraw or close it any time.</li>
       </ol>
     {/if}

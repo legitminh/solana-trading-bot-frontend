@@ -12,7 +12,7 @@
   import { api, forNetwork, type Agent, type AgentEvent, type NetworkInfo, type PublicConfig } from '../../../lib/api';
   import { requireUser } from '../../../lib/session';
   import { walletState, connect, disconnect, signTransaction, isMobile, phantomBrowseLink } from '../../../lib/wallet.svelte';
-  import { buildTransaction, connectRpc, closeVaultIx, configureIx, createVaultIx, depositIx, sendSigned, solToLamports, withdrawIx, type Program, type Rpc } from '../../../lib/vault';
+  import { buildTransaction, connectRpc, closeVaultIx, configureIx, createVaultIx, depositIx, sendSigned, solToLamports, transferIx, withdrawIx, GAS_START_LAMPORTS, type Program, type Rpc } from '../../../lib/vault';
   import { sol, usdc, every, short, ago, until, explorer } from '../../../lib/format';
 
   const id = page.params.id as string;
@@ -128,7 +128,9 @@
     if (fundSol <= 0) throw new Error('write how much SOL to deposit');
     await send([
       await createVaultIx(p, owner, agentKey, BigInt(intervalSecs), BigInt(cap)),
-      await depositIx(p, owner, agentKey, solToLamports(fundSol))
+      await depositIx(p, owner, agentKey, solToLamports(fundSol)),
+      // The agent pays its own fees, refilling from the vault's SOL; this starts it off.
+      transferIx(owner, agentKey, GAS_START_LAMPORTS)
     ]);
     agent = await api.sync(id, owner);
   });
@@ -261,7 +263,7 @@
         {#if !program}
           <p class="notice error">the server has no vault program configured for {config?.cluster}. Check the backend logs.</p>
         {:else if !vault}
-          <LineText><p class="small muted">create a vault for this agent and fund it in one phantom approval. the agent can only buy into the vault; you can withdraw or close it at any time.</p></LineText>
+          <LineText><p class="small muted">create a vault for this agent and fund it in one phantom approval. the agent can only buy into the vault, and pays its own transaction fees from the vault's SOL (plus 0.003 SOL to start). you can withdraw or close it at any time.</p></LineText>
           <label class="field">
             <span>deposit (sol)</span>
             <NumberBox bind:value={fundSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" autoSelectAllContent />
