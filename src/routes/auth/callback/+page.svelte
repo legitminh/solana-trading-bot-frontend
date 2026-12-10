@@ -6,7 +6,7 @@
   import { Document, LineText } from '@legitminh/keyflow';
   import { session } from '../../../lib/api';
 
-  let message = $state('Signing you in…');
+  let message = $state('signing you in…');
 
   onMount(() => {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -14,9 +14,9 @@
     const token = params.get('token');
     if (token) {
       session.set(token);
-      goto('/agents', { replaceState: true });
+      goto('/portfolio', { replaceState: true });
     } else {
-      message = params.get('error') ?? 'Sign-in did not finish.';
+      message = params.get('error') ?? 'sign-in did not finish.';
       goto(`/login?error=${encodeURIComponent(message)}`, { replaceState: true });
     }
   });

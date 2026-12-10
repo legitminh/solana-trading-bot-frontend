@@ -4,7 +4,9 @@
 //   rocket : 70 days old, enormous recent wins (young: fails the full-history rule)
 //   loser  : 13 months old, loses most trades
 //   midway : 9 months old, modest
-// POST /_inject {wallet, side, mint, sol, tokens} adds a live trade now.
+// POST /_inject {wallet, side, mint, sol, tokens} adds a live trade now (any wallet,
+// including one the server has never seen). Jupiter's program address lists every
+// wallet's swaps, and POST /rpc answers getSignaturesForAddress, as Helius does.
 import { createServer, type Server } from 'node:http';
 import { createHash } from 'node:crypto';
 
@@ -27,6 +29,7 @@ type Tx = { signature: string; timestamp: number; type: 'SWAP' | 'TRANSFER'; wal
 const txs = new Map<string, Tx[]>(); // wallet -> newest first
 const lastPrice = new Map<string, number>(); // mint -> USD
 
+export const JUPITER = 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4';
 export const wallets = { steady: addr('steady'), rocket: addr('rocket'), loser: addr('loser'), midway: addr('midway') };
 
 function add(t: Tx) {
@@ -78,7 +81,7 @@ export function startMarketMock(port = 8092): Promise<Server> {
     const json = (v: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
     const m = url.pathname.match(/^\/v0\/addresses\/([^/]+)\/transactions$/);
     if (m) {
-      let list = txs.get(m[1]) ?? [];
+      let list = m[1] === JUPITER ? [...txs.values()].flat().sort((a, b) => b.timestamp - a.timestamp) : txs.get(m[1]) ?? [];
       const q = url.searchParams;
       if (q.get('type')) list = list.filter((t) => t.type === q.get('type'));
       if (q.get('gte-time')) list = list.filter((t) => t.timestamp >= Number(q.get('gte-time')));
@@ -86,6 +89,21 @@ export function startMarketMock(port = 8092): Promise<Server> {
       const before = q.get('before-signature');
       if (before) { const i = list.findIndex((t) => t.signature === before); list = i >= 0 ? list.slice(i + 1) : []; }
       return json(list.slice(0, Number(q.get('limit') ?? 100)).map(heliusTx));
+    }
+    if (url.pathname === '/v0/transactions' && req.method === 'POST') {
+      let body = '';
+      for await (const c of req) body += c;
+      const wanted = new Set<string>(JSON.parse(body).transactions ?? []);
+      return json([...txs.values()].flat().filter((t) => wanted.has(t.signature)).map(heliusTx));
+    }
+    if (url.pathname === '/rpc' && req.method === 'POST') {
+      let body = '';
+      for await (const c of req) body += c;
+      const call = JSON.parse(body);
+      if (call.method !== 'getSignaturesForAddress') return json({ jsonrpc: '2.0', id: call.id, error: { code: -32601, message: 'not in mock' } });
+      const [address, opts] = call.params;
+      const list = address === JUPITER ? [...txs.values()].flat().sort((a, b) => b.timestamp - a.timestamp) : txs.get(address) ?? [];
+      return json({ jsonrpc: '2.0', id: call.id, result: list.slice(0, opts?.limit ?? 1000).map((t) => ({ signature: t.signature, blockTime: t.timestamp, err: null })) });
     }
     if (url.pathname === '/price/v3') {
       const out: Record<string, { usdPrice: number }> = {};
@@ -109,7 +127,7 @@ export function startMarketMock(port = 8092): Promise<Server> {
     }
     json({ error: 'not found' }, 404);
   });
-  return new Promise((r) => server.listen(port, () => r(server)));
+  return new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, () => resolve(server)); });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

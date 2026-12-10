@@ -1,8 +1,6 @@
-/* Keyflow look (as in Notework): monospace on a 40px grid, primary on background,
-   hairline rules, keyboard labels in Keyflow's own colours. */
+/* Keyflow look: Keyflow's own monospace font and box grid (size set in Settings),
+   primary on background, hairline rules, keypaths in Keyflow's colours. */
 :root {
-  --font-geist-mono: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --min-box: 40px;
   --page-max-width: calc(var(--min-box) * 32);
   --gain: hsl(152, 70%, 36%);
   --loss: hsl(4, 72%, 48%);

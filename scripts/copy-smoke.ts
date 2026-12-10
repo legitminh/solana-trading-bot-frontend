@@ -22,7 +22,8 @@ async function until<T>(f: () => Promise<T>, ok: (v: T) => boolean, what: string
 }
 const inject = (b: object) => fetch('http://localhost:8092/_inject', { method: 'POST', body: JSON.stringify(b) }).then((r) => r.json());
 
-const mock = await startMarketMock();
+// Reuse a mock that is already running (e.g. `node scripts/market-mock.ts`).
+const mock = await startMarketMock().catch(() => null);
 try {
   step('track four wallets and sync their history');
   token = (await call('POST', '/api/auth/signup', { email: `copy-${Date.now()}@test.example`, password: 'correct horse battery' })).token;
@@ -116,5 +117,5 @@ try {
   assert((await call('GET', `/api/agents/${agent.id}/ledger`)).total === 0, 'reset starts a clean record');
   console.log('\nCOPY SMOKE PASS');
 } finally {
-  mock.close();
+  mock?.close();
 }

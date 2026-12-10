@@ -72,8 +72,8 @@ const signOut = (p: Page) => p.evaluate(() => localStorage.clear());
 async function signInWith(p: Page, provider: 'Google' | 'GitHub', who: Who, from = '/login') {
   next = who;
   await p.goto(app + from);
-  await p.getByRole('button', { name: new RegExp(`Continue with ${provider}`) }).click();
-  await p.waitForURL(/\/(agents|login)/, { timeout: 20_000 });
+  await p.getByRole('button', { name: new RegExp(`continue with ${provider.toLowerCase()}`) }).click();
+  await p.waitForURL(/\/(portfolio|login)/, { timeout: 20_000 });
   await p.waitForTimeout(600);
 }
 
@@ -85,15 +85,17 @@ try {
   const s = await (await fetch(`${api}/api/auth/signup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: alice, password: 'correct horse battery' }) })).json();
   await fetch(`${api}/api/agents`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${s.token}` }, body: JSON.stringify({ name: 'alpha' }) });
   await signInWith(page, 'Google', { sub: `g-${run}`, email: alice.toUpperCase() });
-  assert(page.url().endsWith('/agents'), 'landed on /agents');
+  assert(page.url().endsWith('/portfolio'), 'landed on the portfolio');
+  assert(await page.getByText(alice).count(), 'signed in as the same account');
+  await page.goto(`${app}/agents`);
   await page.getByText('alpha').first().waitFor();
-  assert(await page.getByText(alice).count(), 'same account, its agent is there');
+  assert(true, 'its agent is there');
   assert(!page.url().includes('token='), 'token is not left in the address bar');
 
   step('GitHub creates a new account, then signs back into it');
   await signOut(page);
   await signInWith(page, 'GitHub', { sub: String(run % 1e9), email: bob }, '/signup');
-  await page.getByText('No agents yet').waitFor();
+  await page.getByText('nothing is invested yet').waitFor();
   assert(await page.getByText(bob).count(), 'new account uses the primary verified email');
   await signOut(page);
   await signInWith(page, 'GitHub', { sub: String(run % 1e9), email: `changed-${bob}` });
@@ -118,7 +120,7 @@ try {
   assert((await pw.json()).error?.includes('signs in with Google or GitHub'), 'password login on a GitHub-only account explains why');
 
   await page.goto(`${app}/login`);
-  await page.getByRole('button', { name: /Continue with GitHub/ }).waitFor();
+  await page.getByRole('button', { name: /continue with github/ }).waitFor();
   await page.screenshot({ path: 'shots/flow/10-login-oauth.png' });
   console.log('OAUTH SMOKE PASS');
 } catch (e) {

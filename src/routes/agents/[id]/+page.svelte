@@ -2,11 +2,13 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { address, lamports as toLamports, type Instruction } from '@solana/kit';
-  import { Document, LineText, ButtonPositional, NumberBox, TextBox } from '@legitminh/keyflow';
+  import { Button, Document, LineText, NumberBox, LineTextBox } from '@legitminh/keyflow';
+  import TopBar from '../../../lib/components/TopBar.svelte';
+  import Ext from '../../../lib/components/Ext.svelte';
   import Go from '../../../lib/components/Go.svelte';
   import Act from '../../../lib/components/Act.svelte';
   import CopyAgent from '../../../lib/components/CopyAgent.svelte';
-  import { api, type Agent, type AgentEvent, type PublicConfig } from '../../../lib/api';
+  import { api, forNetwork, type Agent, type AgentEvent, type PublicConfig } from '../../../lib/api';
   import { requireUser } from '../../../lib/session';
   import { walletState, connect, disconnect, signTransaction, isMobile, phantomBrowseLink } from '../../../lib/wallet.svelte';
   import { buildTransaction, connectRpc, closeVaultIx, configureIx, createVaultIx, depositIx, sendSigned, solToLamports, withdrawIx, type Program, type Rpc } from '../../../lib/vault';
@@ -61,10 +63,12 @@
     let timer: ReturnType<typeof setInterval>;
     requireUser().then(async (user) => {
       if (!user) return;
-      config = await api.config();
+      const all = await api.config();
+      await refresh();
+      // Phantom, the RPC and the program all follow the network this agent lives on.
+      config = agent ? forNetwork(all, agent.network) : all;
       rpc = connectRpc(config.rpc_url);
       if (config.usdc_mint) program = { programId: address(config.program_id), usdcMint: address(config.usdc_mint) };
-      await refresh();
       intervalSecs = agent?.vault?.interval_secs ?? agent?.interval_secs ?? 60;
       // Reconnect silently if this site was approved before.
       if (walletState.available) connect(true).then(refreshWallet).catch(() => {});
@@ -81,7 +85,7 @@
       notice = label;
     } catch (e) {
       const msg = (e as Error).message ?? String(e);
-      error = /reject|denied|cancel/i.test(msg) ? 'You declined the request in Phantom.' : msg;
+      error = /reject|denied|cancel/i.test(msg) ? 'you declined the request in Phantom.' : msg;
     }
   }
 
@@ -99,9 +103,9 @@
     return { p: program, owner: address(walletState.address), agentKey: address(agent.pubkey) };
   }
 
-  const connectWallet = () => act('Phantom connected.', async () => { await connect(); await refreshWallet(); });
+  const connectWallet = () => act('phantom connected.', async () => { await connect(); await refreshWallet(); });
 
-  const airdrop = () => act('Added 1 test SOL to your wallet.', async () => {
+  const airdrop = () => act('added 1 test SOL to your wallet.', async () => {
     if (!rpc || !walletState.address) throw new Error('connect Phantom first');
     try {
       const sig = await rpc.requestAirdrop(address(walletState.address), toLamports(1_000_000_000n)).send();
@@ -111,14 +115,14 @@
         await new Promise((r) => setTimeout(r, 1000));
       }
     } catch {
-      throw new Error(config?.cluster === 'devnet' ? 'The devnet faucet refused (it is rate limited). Use faucet.solana.com with your wallet address.' : 'Airdrop failed.');
+      throw new Error(config?.cluster === 'devnet' ? 'the devnet faucet refused (it is rate limited). use faucet.solana.com with your wallet address.' : 'airdrop failed.');
     }
     await refreshWallet();
   });
 
-  const createAndFund = () => act('Vault created and funded. Press run to start the agent.', async () => {
+  const createAndFund = () => act('vault created and funded. press run to start the agent.', async () => {
     const { p, owner, agentKey } = need();
-    if (fundSol <= 0) throw new Error('Write how much SOL to deposit');
+    if (fundSol <= 0) throw new Error('write how much SOL to deposit');
     await send([
       await createVaultIx(p, owner, agentKey, BigInt(intervalSecs), BigInt(cap)),
       await depositIx(p, owner, agentKey, solToLamports(fundSol))
@@ -126,40 +130,40 @@
     agent = await api.sync(id, owner);
   });
 
-  const setRunning = (active: boolean) => act(active ? `Running. The agent wakes every ${every(intervalSecs)}.` : 'Paused. The agent can no longer trade.', async () => {
+  const setRunning = (active: boolean) => act(active ? `running. the agent wakes every ${every(intervalSecs)}.` : 'paused. the agent can no longer trade.', async () => {
     const { p, owner, agentKey } = need();
     await send([await configureIx(p, owner, agentKey, BigInt(intervalSecs), BigInt(vault?.max_usdc_per_trade ?? cap), active)]);
     agent = await api.sync(id);
   });
 
-  const saveInterval = () => act(`Interval set to ${every(intervalSecs)}.`, async () => {
+  const saveInterval = () => act(`interval set to ${every(intervalSecs)}.`, async () => {
     const { p, owner, agentKey } = need();
     await send([await configureIx(p, owner, agentKey, BigInt(intervalSecs), BigInt(vault?.max_usdc_per_trade ?? cap), vault?.active ?? false)]);
     agent = await api.sync(id);
   });
 
-  const deposit = () => act(`Deposited ${depositSol} SOL.`, async () => {
+  const deposit = () => act(`deposited ${depositSol} SOL.`, async () => {
     const { p, owner, agentKey } = need();
     await send([await depositIx(p, owner, agentKey, solToLamports(depositSol))]);
     agent = await api.sync(id);
   });
 
-  const withdraw = () => act(`Withdrew ${withdrawSol} SOL to your wallet.`, async () => {
+  const withdraw = () => act(`withdrew ${withdrawSol} SOL to your wallet.`, async () => {
     const { p, owner, agentKey } = need();
     await send([await withdrawIx(p, owner, agentKey, solToLamports(withdrawSol))]);
     agent = await api.sync(id);
   });
 
-  const closeVault = () => act('Vault closed. Its SOL and USDC are back in your wallet.', async () => {
-    if (!confirmClose) { confirmClose = true; throw new Error('Press close vault again to confirm.'); }
+  const closeVault = () => act('vault closed. its SOL and USDC are back in your wallet.', async () => {
+    if (!confirmClose) { confirmClose = true; throw new Error('press close vault again to confirm.'); }
     const { p, owner, agentKey } = need();
     await send([await closeVaultIx(p, owner, agentKey)]);
     confirmClose = false;
     agent = await api.sync(id);
   });
 
-  const rename = () => act('Renamed.', async () => {
-    if (!newName.trim()) throw new Error('Write a name for the agent');
+  const rename = () => act('renamed.', async () => {
+    if (!newName.trim()) throw new Error('write a name for the agent');
     agent = await api.renameAgent(id, newName.trim());
     renaming = false;
   });
@@ -168,8 +172,9 @@
 <svelte:head><title>{agent?.name ?? 'Agent'} · Tallyhand</title></svelte:head>
 
 <Document>
+  <TopBar />
   <main class="page">
-    <LineText><Go href="/agents">← your agents</Go></LineText>
+    <LineText><Go href="/agents">← agents</Go></LineText>
 
     {#if !agent}
       <LineText><p class="muted">{error || 'Loading agent…'}</p></LineText>
@@ -196,12 +201,12 @@
       <LineText>
         {#if renaming}
           <span class="actions">
-            <TextBox bind:value={newName} singleLine label="New name" />
+            <LineTextBox bind:value={newName} label="new name" />
             <Act run={rename}>save name</Act>
-            <ButtonPositional on_close={() => (renaming = false)}>cancel</ButtonPositional>
+            <Button on_close={() => (renaming = false)}>cancel</Button>
           </span>
         {:else}
-          <ButtonPositional on_close={() => { newName = agent?.name ?? ''; renaming = true; }}>rename</ButtonPositional>
+          <Button on_close={() => { newName = agent?.name ?? ''; renaming = true; }}>rename</Button>
         {/if}
       </LineText>
 
@@ -209,7 +214,7 @@
       {#if notice}
         <p class="notice ok" role="status">
           {notice}
-          {#if lastTx && config}<a class="text-link" href={explorer('tx', lastTx, config.cluster, config.rpc_url)} target="_blank" rel="noopener">See the transaction</a>{/if}
+          {#if lastTx && config}<Ext href={explorer('tx', lastTx, config.cluster, config.rpc_url)}>see the transaction</Ext>{/if}
         </p>
       {/if}
 
@@ -218,7 +223,7 @@
       {:else}
       <!-- Wallet -->
       <section class="panel" aria-labelledby="wallet-h">
-        <LineText><h2 id="wallet-h">Phantom wallet</h2></LineText>
+        <LineText><h2 id="wallet-h">phantom wallet</h2></LineText>
         {#if walletState.address}
           <dl class="rows small mono-nums">
             <dt>address</dt><dd>{walletState.address}</dd>
@@ -227,56 +232,56 @@
           </dl>
           <LineText>
             <span class="actions">
-              {#if testCluster}<Act run={airdrop}>get 1 test SOL</Act>{/if}
+              {#if testCluster}<Act run={airdrop}>get 1 test sol</Act>{/if}
               <Act run={() => disconnect()}>disconnect</Act>
             </span>
           </LineText>
           {#if config?.cluster === 'devnet'}
-            <p class="notice">In Phantom, turn on Settings → Developer settings → Testnet mode and pick Solana Devnet.</p>
+            <p class="notice">in phantom, turn on settings → developer settings → testnet mode and pick solana devnet.</p>
           {:else if config?.cluster === 'localnet'}
-            <p class="notice">This server runs a local validator. In Phantom, turn on Testnet mode and pick Solana Localnet so balances match.</p>
+            <p class="notice">this server runs a local validator. in phantom, turn on testnet mode and pick solana localnet so balances match.</p>
           {/if}
         {:else if walletState.available}
           <LineText><Act run={connectWallet}>connect phantom</Act></LineText>
         {:else if isMobile()}
-          <LineText><p class="small muted">Phones sign inside Phantom's own browser.</p></LineText>
-          <LineText><a class="text-link" href={phantomBrowseLink()}>Open this page in Phantom</a></LineText>
+          <LineText><p class="small muted">phones sign inside phantom's own browser.</p></LineText>
+          <LineText><Button on_close={() => window.location.assign(phantomBrowseLink())}>open this page in phantom</Button></LineText>
         {:else}
-          <LineText><p class="small muted">Phantom is not installed in this browser.</p></LineText>
-          <LineText><a class="text-link" href="https://phantom.com/download" target="_blank" rel="noopener">Get Phantom for your browser</a></LineText>
+          <LineText><p class="small muted">phantom is not installed in this browser.</p></LineText>
+          <LineText><Ext href="https://phantom.com/download">get phantom for your browser</Ext></LineText>
         {/if}
       </section>
 
       <!-- Vault -->
       <section class="panel" aria-labelledby="vault-h">
-        <LineText><h2 id="vault-h">Vault</h2></LineText>
+        <LineText><h2 id="vault-h">vault</h2></LineText>
         {#if !program}
-          <p class="notice error">The server has no vault program configured for {config?.cluster}. Check the backend logs.</p>
+          <p class="notice error">the server has no vault program configured for {config?.cluster}. Check the backend logs.</p>
         {:else if !vault}
-          <LineText><p class="small muted">Create a vault for this agent and fund it in one Phantom approval. The agent can only buy into the vault; you can withdraw or close it at any time.</p></LineText>
+          <LineText><p class="small muted">create a vault for this agent and fund it in one phantom approval. the agent can only buy into the vault; you can withdraw or close it at any time.</p></LineText>
           <label class="field">
-            <span>Deposit (SOL)</span>
-            <NumberBox bind:value={fundSol} min={0.001} step={0.001} digits={3} label="Deposit in SOL" width="12ch" />
+            <span>deposit (sol)</span>
+            <NumberBox bind:value={fundSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" />
           </label>
           <label class="field">
-            <span>Wake every (seconds, at least {minInterval})</span>
-            <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="Interval in seconds" width="12ch" />
+            <span>wake every (seconds, at least {minInterval})</span>
+            <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" />
           </label>
           <LineText><Act run={createAndFund} disabled={!walletState.address}>create vault and deposit</Act></LineText>
-          {#if !walletState.address}<p class="small muted">Connect Phantom above first.</p>{/if}
+          {#if !walletState.address}<p class="small muted">connect phantom above first.</p>{/if}
         {:else}
           <dl class="rows small mono-nums">
-            <dt>SOL available</dt><dd>{sol(vault.spendable_lamports)} SOL</dd>
-            <dt>USDC bought</dt><dd>{usdc(vault.usdc_balance)} USDC in {vault.trades} {vault.trades === 1 ? 'trade' : 'trades'}</dd>
-            <dt>SOL spent</dt><dd>{sol(vault.total_lamports_spent)} SOL</dd>
+            <dt>sol available</dt><dd>{sol(vault.spendable_lamports)} SOL</dd>
+            <dt>usdc bought</dt><dd>{usdc(vault.usdc_balance)} USDC in {vault.trades} {vault.trades === 1 ? 'trade' : 'trades'}</dd>
+            <dt>sol spent</dt><dd>{sol(vault.total_lamports_spent)} SOL</dd>
             <dt>wakes every</dt><dd>{every(vault.interval_secs)}</dd>
             <dt>cap per trade</dt><dd>{usdc(vault.max_usdc_per_trade)} USDC</dd>
             <dt>last trade</dt><dd>{lastTrade ? ago(lastTrade.created_at) : vault.last_trade_ts ? 'before this log' : 'none yet'}</dd>
             <dt>owner</dt><dd>{short(vault.owner)}</dd>
-            <dt>address</dt><dd>{#if config}<a class="text-link" href={explorer('address', vault.address, config.cluster, config.rpc_url)} target="_blank" rel="noopener">{short(vault.address)}</a>{/if}</dd>
+            <dt>address</dt><dd>{short(vault.address)}{#if config} <Ext href={explorer('address', vault.address, config.cluster, config.rpc_url)}>explorer</Ext>{/if}</dd>
           </dl>
           {#if !isOwner}
-            <p class="notice">Connect the wallet that owns this vault ({short(vault.owner)}) to change it.</p>
+            <p class="notice">connect the wallet that owns this vault ({short(vault.owner)}) to change it.</p>
           {/if}
 
           <LineText>
@@ -290,39 +295,39 @@
           <div class="controls">
             <div>
             <label class="field">
-              <span>Wake every (seconds)</span>
-              <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="Interval in seconds" width="12ch" />
+              <span>wake every (seconds)</span>
+              <NumberBox bind:value={intervalSecs} min={minInterval} max={86400} step={1} label="interval in seconds" width="12ch" />
             </label>
             <LineText><Act run={saveInterval} disabled={!isOwner || intervalSecs === vault.interval_secs}>save interval</Act></LineText>
             </div>
             <div>
 
             <label class="field">
-              <span>Deposit (SOL)</span>
-              <NumberBox bind:value={depositSol} min={0.001} step={0.001} digits={3} label="Deposit in SOL" width="12ch" />
+              <span>deposit (sol)</span>
+              <NumberBox bind:value={depositSol} min={0.001} step={0.001} digits={3} label="deposit in sol" width="12ch" />
             </label>
-            <LineText><Act run={deposit} disabled={!isOwner}>deposit SOL</Act></LineText>
+            <LineText><Act run={deposit} disabled={!isOwner}>deposit sol</Act></LineText>
             </div>
             <div>
 
             <label class="field">
-              <span>Withdraw (SOL)</span>
-              <NumberBox bind:value={withdrawSol} min={0.001} step={0.001} digits={3} label="Withdraw in SOL" width="12ch" />
+              <span>withdraw (sol)</span>
+              <NumberBox bind:value={withdrawSol} min={0.001} step={0.001} digits={3} label="withdraw in sol" width="12ch" />
             </label>
-            <LineText><Act run={withdraw} disabled={!isOwner}>withdraw SOL</Act></LineText>
+            <LineText><Act run={withdraw} disabled={!isOwner}>withdraw sol</Act></LineText>
             </div>
           </div>
 
           <LineText><Act run={closeVault} disabled={!isOwner}>{confirmClose ? 'press again to close' : 'close vault'}</Act></LineText>
-          <p class="small muted">Closing sends every SOL and USDC in the vault back to your wallet.</p>
+          <p class="small muted">closing sends every sol and usdc in the vault back to your wallet.</p>
         {/if}
       </section>
 
       <!-- Activity -->
       <section class="panel" aria-labelledby="log-h">
-        <LineText><h2 id="log-h">Activity</h2></LineText>
+        <LineText><h2 id="log-h">activity</h2></LineText>
         {#if events.length === 0}
-          <LineText><p class="small muted">No activity yet. Every trade the agent makes is listed here, signed by its key.</p></LineText>
+          <LineText><p class="small muted">no activity yet. every trade the agent makes is listed here, signed by its key.</p></LineText>
         {:else}
           <ul class="log mono-nums">
             {#each events as e (e.id)}
@@ -331,7 +336,7 @@
                 <span class="kind-{e.kind}">{e.kind}</span>
                 <span>
                   {e.message}
-                  {#if e.tx_signature && config}· <a class="text-link" href={explorer('tx', e.tx_signature, config.cluster, config.rpc_url)} target="_blank" rel="noopener">tx</a>{/if}
+                  {#if e.tx_signature && config}· <Ext href={explorer('tx', e.tx_signature, config.cluster, config.rpc_url)}>tx</Ext>{/if}
                   {#if e.verified}<span class="muted" title="Signed by agent key {agent.pubkey}"> · signed</span>{/if}
                 </span>
               </li>

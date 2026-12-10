@@ -68,7 +68,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 
 const step = (s: string) => console.log(`▸ ${s}`);
 const shot = (p: Page, name: string) => p.screenshot({ path: `shots/flow/${name}.png` });
-const press = (p: Page, text: string | RegExp) => p.getByRole('button', { name: text }).first().click();
+const press = (p: Page, text: string | RegExp) => p.getByRole('button', { name: typeof text === 'string' ? text : new RegExp(text.source, 'i') }).first().click();
 async function waitText(p: Page, text: string | RegExp, timeout = 30_000) {
   await p.getByText(text).first().waitFor({ timeout });
 }
@@ -76,20 +76,21 @@ async function waitText(p: Page, text: string | RegExp, timeout = 30_000) {
 try {
   step('sign up');
   await page.goto(`${app}/signup`);
-  await page.getByLabel('Email').fill(`ui-${Date.now()}@test.example`);
-  await page.getByLabel('Password').fill('correct horse battery');
+  await page.getByLabel('email').fill(`ui-${Date.now()}@test.example`);
+  await page.getByLabel('password').fill('correct horse battery');
   await shot(page, '01-signup');
-  await press(page, /Create account/);
-  await page.waitForURL('**/agents');
-  await waitText(page, 'No agents yet');
+  await press(page, /create account$/);
+  await page.waitForURL('**/portfolio');
+  await page.goto(`${app}/agents`);
+  await waitText(page, 'no agents yet');
   await shot(page, '02-empty');
 
   step('create two agents');
   for (const name of ['dca-sol', 'scout']) {
     await press(page, /new agent/);
-    await page.getByLabel(/Buy USDC on a timer/).check();
-    await page.getByRole('button', { name: /Agent name/ }).first().click().catch(() => {});
-    const box = page.locator('textarea').first();
+    await press(page, /buy usdc on a timer$/);
+    await page.getByRole('button', { name: 'agent name' }).click();
+    const box = page.getByRole('textbox', { name: 'agent name' });
     await box.waitFor();
     await box.fill(name);
     await box.press('Escape');
@@ -103,31 +104,31 @@ try {
   await page.getByRole('button', { name: /fund agent/ }).first().click();
   await page.waitForURL('**/agents/*');
   await press(page, /connect phantom/);
-  await waitText(page, 'Phantom connected.');
+  await waitText(page, 'phantom connected.');
   await press(page, /get 1 test SOL/);
-  await waitText(page, 'Added 1 test SOL');
+  await waitText(page, 'added 1 test SOL');
   await shot(page, '04-wallet');
 
   step('create the vault, deposit, run');
   await press(page, /create vault and deposit/);
-  await waitText(page, 'Vault created and funded', 60_000);
+  await waitText(page, 'vault created and funded', 60_000);
   await shot(page, '05-vault');
   // Interval defaults to 60 s; shorten to 10 s through the NumberBox.
   await press(page, /run agent/);
-  await waitText(page, /Running\. The agent wakes/, 60_000);
+  await waitText(page, /running\. the agent wakes/, 60_000);
   await waitText(page, /bought 1 USDC/, 30_000);
   await shot(page, '06-running');
 
   step('pause and close the vault');
   await press(page, /pause agent/);
-  await waitText(page, 'Paused.', 60_000);
+  await waitText(page, 'paused.', 60_000);
   await press(page, /close vault/);
   await press(page, /press again to close/);
-  await waitText(page, 'Vault closed.', 60_000);
+  await waitText(page, 'vault closed.', 60_000);
   await shot(page, '07-closed');
 
   step('delete the agent');
-  await page.getByRole('button', { name: /your agents/ }).first().click();
+  await page.getByRole('button', { name: /← agents/ }).first().click();
   await page.waitForURL('**/agents');
   await press(page, /delete$/);
   await press(page, /press again to delete/);

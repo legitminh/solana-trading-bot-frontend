@@ -20,6 +20,7 @@ export interface VaultState {
 export interface Agent {
   id: string;
   kind: 'dca' | 'copy';
+  network: Network;
   copy_config: CopyConfig | null;
   paper_started_at: string | null;
   name: string;
@@ -47,7 +48,22 @@ export interface AgentEvent {
   verified: boolean;
 }
 
+export type Network = 'paper' | 'localnet' | 'devnet' | 'mainnet';
+/** One network the server runs. Chain networks carry RPC and program details; paper has none. */
+export interface NetworkInfo {
+  network: Network;
+  cluster: 'paper' | 'localnet' | 'devnet' | 'mainnet-beta';
+  real_money: boolean;
+  rpc_url?: string;
+  program_id?: string;
+  usdc_mint?: string | null;
+  price_usdc_per_sol?: number | null;
+  mock_swap?: boolean | null;
+}
 export interface PublicConfig {
+  networks: NetworkInfo[];
+  default_network: Network | null;
+  /** The default network's details, as before multi-network support. */
   cluster: 'localnet' | 'devnet' | 'mainnet-beta';
   rpc_url: string;
   program_id: string;
@@ -56,8 +72,17 @@ export interface PublicConfig {
   mock_swap: boolean | null;
   max_agents: number;
   oauth_providers: ('google' | 'github')[];
+  default_rule: { window: 90 | 180 | 365; full: boolean; min_roi: number; min_volume: number; rank: RankBy; min_trades: number; min_win_rate: number };
   min_interval_secs: number;
   max_usdc_per_trade: number;
+}
+
+/** The config as one network sees it: that network's RPC, program and mint in the top-level fields. */
+export function forNetwork(cfg: PublicConfig, network: Network): PublicConfig {
+  const n = cfg.networks?.find((x) => x.network === network);
+  if (!n || n.network === 'paper') return cfg;
+  return { ...cfg, cluster: n.cluster as PublicConfig['cluster'], rpc_url: n.rpc_url ?? cfg.rpc_url, program_id: n.program_id ?? cfg.program_id,
+    usdc_mint: n.usdc_mint ?? null, price_usdc_per_sol: n.price_usdc_per_sol ?? null, mock_swap: n.mock_swap ?? null };
 }
 
 export class ApiError extends Error {
@@ -98,7 +123,7 @@ export function oauthStart(provider: 'google' | 'github') {
   window.location.assign(`${BASE}/api/auth/${provider}/start`);
 }
 
-export type RankBy = 'pnl' | 'roi' | 'win_rate' | 'profit_factor';
+export type RankBy = 'pnl' | 'roi' | 'win_rate' | 'profit_factor' | 'volume';
 export interface CopyConfig {
   window_days: 90 | 180 | 365;
   require_full_history: boolean;
@@ -147,9 +172,10 @@ export interface SimResult {
   skipped: Record<string, number>;
   leaders: { wallet: string; weight: number; pnl_usd: number; copied: number; chosen_with: WindowStats | null }[];
   curve: { day: string; equity: number; benchmark: number }[];
-  recent_fills: { ts: string; leader: string; side: 'buy' | 'sell'; mint: string; usd: number; price: number; realized: number | null }[];
+  recent_fills: { ts: string; leader: string; leader_signature?: string; leader_usd?: number; side: 'buy' | 'sell'; mint: string; usd: number; price: number; realized: number | null }[];
 }
-export interface Backtest { test_days: number; ranked_at: string; candidates: number; walk_forward: SimResult | null; picked: SimResult | null; notes: string[] }
+export interface Backtest { test_days: number; ranked_at: string; candidates: number; walk_forward: SimResult | null; picked: SimResult | null;
+  picked_by?: 'hand' | 'today' | null; data_from?: string | null; notes: string[] }
 export interface LedgerRow {
   seq: number; ts: string; kind: string; leader: string | null; leader_signature: string | null; mint: string | null; token_amount: number | null;
   usd: number | null; fee_usd: number | null; price_usd: number | null; price_source: string | null; note: string | null; prev_hash: string; hash: string; agent_signature: string;
@@ -168,23 +194,59 @@ export interface ScriptCheck {
 
 const qs = (o: Record<string, unknown>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== null).map(([k, v]) => [k, String(v)])).toString();
 
+export interface Bucket { value_usd: number; invested_usd: number | null; agents: number }
+export interface Portfolio {
+  real: Bucket; test: Bucket; paper: Bucket; sol_price_usd: number | null; cluster: string;
+  holdings: { agent_id: string; name: string; kind: 'dca' | 'copy'; money: 'real' | 'test' | 'paper'; status: string; value_usd: number; invested_usd: number | null; detail: string }[];
+}
+export interface HistoryRow { ts: string; agent_id: string; agent: string; source: 'paper' | 'vault'; side: 'buy' | 'sell'; mint: string | null; usd: number | null; note: string | null; tx: string | null }
+
+export interface Me { id: string; email: string; is_admin: boolean; signed_in_with: 'password' | 'google' | 'github' }
+export interface FeedRow {
+  signature: string; wallet: string; label: string | null; ts: string; side: 'buy' | 'sell'; mint: string; token_amount: number;
+  usd: number | null; roi: number | null; volume_usd: number | null; pnl_usd: number | null;
+}
+export interface AdminTrade {
+  signature: string; wallet: string; label: string | null; origin: 'user' | 'discovered' | null; sync_state: string | null;
+  ts: string; seen_at: string; source: 'discovery' | 'watch' | 'follow'; side: 'buy' | 'sell'; mint: string; token_amount: number;
+  quote: 'SOL' | 'USD'; quote_amount: number; usd: number | null; roi: number | null; volume_usd: number | null; full_history: boolean | null;
+  reason: string | null;
+}
+export interface AdminStats {
+  trades: { total: number; last_day: number; shown_last_day: number; traders_last_day: number };
+  wallets: { origin: string; state: string; count: number }[];
+  qualifying_wallets: number;
+  runs: { at: string; program: string; fetched: number; trades: number; new_trades: number; promoted: number; error: string | null }[];
+  usage: { source: string; since_hours: number; enhanced_calls: number; rpc_calls: number; credits_used: number; credits_per_day_estimate: number | null };
+  settings: { discovery_every_secs: number; programs: string[]; promote_min_usd: number; promote_per_day: number; watch_every_secs: number };
+}
+export interface DiscoveryRun { program: string; fetched: number; trades: number; new_trades: number; promoted: number; error: string | null }
+
 export const api = {
   config: () => call<PublicConfig>('GET', '/api/config'),
   signup: (email: string, password: string) => call<{ token: string }>('POST', '/api/auth/signup', { email, password }),
   login: (email: string, password: string) => call<{ token: string }>('POST', '/api/auth/login', { email, password }),
   logout: () => call('POST', '/api/auth/logout'),
-  me: () => call<{ id: string; email: string }>('GET', '/api/me'),
+  me: () => call<Me>('GET', '/api/me'),
   agents: () => call<Agent[]>('GET', '/api/agents'),
   agent: (id: string) => call<Agent>('GET', `/api/agents/${id}`),
-  createAgent: (name: string, kind: 'dca' | 'copy' = 'dca') => call<Agent>('POST', '/api/agents', { name, kind }),
+  createAgent: (name: string, kind: 'dca' | 'copy' = 'dca', network?: Network) => call<Agent>('POST', '/api/agents', { name, kind, network }),
   renameAgent: (id: string, name: string) => call<Agent>('PATCH', `/api/agents/${id}`, { name }),
   deleteAgent: (id: string) => call('DELETE', `/api/agents/${id}`),
   sync: (id: string, owner_wallet?: string) => call<Agent>('POST', `/api/agents/${id}/sync`, { owner_wallet }),
   events: (id: string) => call<AgentEvent[]>('GET', `/api/agents/${id}/events`),
 
+  portfolio: () => call<Portfolio>('GET', '/api/portfolio'),
+  history: (page = 1, per_page = 20) => call<Paged<HistoryRow>>('GET', `/api/portfolio/history?page=${page}&per_page=${per_page}`),
+  feed: (limit = 30) => call<FeedRow[]>('GET', `/api/feed?limit=${limit}`),
+  adminTrades: (q: { page?: number; per_page?: number; show?: 'all' | 'shown' | 'hidden'; source?: string; wallet?: string; min_usd?: number }) =>
+    call<Paged<AdminTrade>>('GET', `/api/admin/trades?${qs(q)}`),
+  adminStats: () => call<AdminStats>('GET', '/api/admin/stats'),
+  adminRunDiscovery: () => call<DiscoveryRun[]>('POST', '/api/admin/discovery/run'),
+  adminTrack: (address: string) => call<{ ok: boolean; added: boolean }>('POST', `/api/admin/wallets/${address}/track`),
   copyDefaults: () => call<CopyDefaults>('GET', '/api/copy/defaults'),
   checkScript: (script: string) => call<ScriptCheck>('POST', '/api/copy/check-script', { script }),
-  leaderboard: (q: { window?: number; full?: boolean; rank?: RankBy; min_trades?: number; min_win_rate?: number; q?: string; page?: number; per_page?: number }) =>
+  leaderboard: (q: { window?: number; full?: boolean; rank?: RankBy; min_trades?: number; min_win_rate?: number; min_roi?: number; min_volume?: number; q?: string; page?: number; per_page?: number }) =>
     call<Paged<BoardRow>>('GET', `/api/leaderboard?${qs(q)}`),
   addWallet: (address: string, label?: string) => call<WalletDetail['wallet']>('POST', '/api/wallets', { address, label }),
   wallet: (address: string, page = 1) => call<WalletDetail>('GET', `/api/wallets/${address}?page=${page}`),

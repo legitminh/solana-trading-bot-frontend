@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { Document, LineText, ButtonPositional, ThemeToggle, TextBox } from '@legitminh/keyflow';
+  import { Button, Document, LineText, LineTextBox } from '@legitminh/keyflow';
+  import TopBar from '../../lib/components/TopBar.svelte';
   import Go from '../../lib/components/Go.svelte';
   import Act from '../../lib/components/Act.svelte';
-  import { api, type Agent, type PublicConfig } from '../../lib/api';
-  import { requireUser, signOut } from '../../lib/session';
+  import { api, type Agent, type Network, type PublicConfig } from '../../lib/api';
+  import { requireUser } from '../../lib/session';
   import { sol, usdc, every, short } from '../../lib/format';
 
   let me = $state<{ email: string } | null>(null);
@@ -16,10 +17,15 @@
   let naming = $state(false);
   let name = $state('');
   let kind = $state<'copy' | 'dca'>('copy');
+  let network = $state<Network | null>(null);
   let confirmDelete = $state<string | null>(null);
 
   const limit = $derived(config?.max_agents ?? 4);
   const full = $derived(agents.length >= limit);
+  // Vault agents can start on any test network the server runs; mainnet opens with the audited vault.
+  const vaultNetworks = $derived((config?.networks ?? []).filter((n) => n.network !== 'paper' && !n.real_money));
+  const vaultNetwork = $derived(network ?? config?.default_network ?? vaultNetworks[0]?.network ?? null);
+  const networkName = (n: Network) => (n === 'paper' ? 'paper (simulated money)' : n === 'mainnet' ? 'mainnet (real money)' : `${n} (test money)`);
 
   async function load() {
     try {
@@ -46,7 +52,7 @@
   async function create() {
     const trimmed = name.trim() || `Agent ${agents.length + 1}`;
     try {
-      const agent = await api.createAgent(trimmed, kind);
+      const agent = await api.createAgent(trimmed, kind, kind === 'dca' ? (vaultNetwork ?? undefined) : undefined);
       agents = [...agents, agent];
       name = '';
       naming = false;
@@ -69,36 +75,27 @@
   }
 </script>
 
-<svelte:head><title>Your agents · Tallyhand</title></svelte:head>
+<svelte:head><title>Agents · Tallyhand</title></svelte:head>
 
 <Document>
+  <TopBar />
   <main class="page">
-    <LineText>
-      <span class="top">
-        <Go href="/">tallyhand</Go>
-        <span class="top-right">
-          <Go href="/wallets">wallet rankings</Go>
-          <ThemeToggle />
-          <ButtonPositional on_close={signOut}>sign out</ButtonPositional>
-        </span>
-      </span>
-    </LineText>
-    <LineText><h1>Your agents</h1></LineText>
+    <LineText><h1>agents</h1></LineText>
     <LineText>
       <p class="muted">
-        {me?.email ?? ''} · {agents.length} of {limit} agents
-        {#if config}· {config.cluster}{config.mock_swap ? ' (test USDC)' : ''}{/if}
+        {agents.length} of {limit} agents
+        {#if config}· networks: {config.networks.map((n) => n.network).join(', ')}{/if}
       </p>
     </LineText>
 
     {#if error}<p class="notice error" role="alert">{error}</p>{/if}
 
     {#if loading}
-      <LineText><p class="muted">Loading agents…</p></LineText>
+      <LineText><p class="muted">loading agents…</p></LineText>
     {:else if agents.length === 0}
       <div class="panel">
-        <LineText><h2>No agents yet</h2></LineText>
-        <LineText><p class="muted">Create one now. You only connect Phantom when you fund it.</p></LineText>
+        <LineText><h2>no agents yet</h2></LineText>
+        <LineText><p class="muted">create one below. you only connect phantom when you fund it.</p></LineText>
       </div>
     {/if}
 
@@ -115,6 +112,7 @@
           {:else}
           <dt>status</dt><dd>{agent.status === 'running' ? `running every ${every(agent.interval_secs)}` : agent.vault ? 'paused' : 'not funded'}</dd>
           {/if}
+          <dt>network</dt><dd>{networkName(agent.network)}</dd>
           <dt>agent key</dt><dd title={agent.pubkey}>{short(agent.pubkey)}</dd>
           {#if agent.vault}
             <dt>vault</dt><dd>{sol(agent.vault.spendable_lamports)} SOL · {usdc(agent.vault.usdc_balance)} USDC</dd>
@@ -128,43 +126,59 @@
           </span>
         </LineText>
         {#if confirmDelete === agent.id && agent.vault}
-          <p class="notice">This agent still has a vault. Close it from its page first so the funds return to your wallet.</p>
+          <p class="notice">this agent still has a vault. close it from its page first so the funds return to your wallet.</p>
         {/if}
       </section>
     {/each}
 
     <div class="panel">
       {#if full}
-        <LineText><p class="muted">You have {limit} agents, the current limit. Delete one to add another.</p></LineText>
+        <LineText><p class="muted">you have {limit} agents, the current limit. delete one to add another.</p></LineText>
       {:else if naming}
-        <div class="kinds small" role="radiogroup" aria-label="Agent type">
-          <label><input type="radio" bind:group={kind} value="copy" /><span><b>Copy strong wallets</b><br /><span class="muted">Follows wallets with proven results. Starts with paper money, tested first.</span></span></label>
-          <label><input type="radio" bind:group={kind} value="dca" /><span><b>Buy USDC on a timer</b><br /><span class="muted">Funds an on-chain vault from Phantom and buys up to 1 USDC each interval.</span></span></label>
+        <LineText><h2>new agent</h2></LineText>
+        <div class="kinds" role="group" aria-label="agent type">
+          <div class="kind" class:on={kind === 'copy'}>
+            <Button on_close={() => (kind = 'copy')}>{kind === 'copy' ? '✓ ' : ''}copy strong wallets</Button>
+            <p class="small muted">follows wallets with proven results. tested first, then run with paper money.</p>
+          </div>
+          <div class="kind" class:on={kind === 'dca'}>
+            <Button on_close={() => (kind = 'dca')}>{kind === 'dca' ? '✓ ' : ''}buy usdc on a timer</Button>
+            <p class="small muted">funds an on-chain vault from phantom and buys up to 1 usdc each interval.</p>
+          </div>
         </div>
-        <LineText><span class="small muted">Name the agent, then create it</span></LineText>
+        {#if kind === 'dca'}
+          <div class="row" role="group" aria-label="network">
+            {#each vaultNetworks as n}
+              <Button on_close={() => (network = n.network)}>{vaultNetwork === n.network ? '✓ ' : ''}{networkName(n.network)}</Button>
+            {:else}
+              <p class="notice error">this server has no test network enabled. see the readme to turn on localnet or devnet.</p>
+            {/each}
+          </div>
+        {:else}
+          <p class="small muted">starts on paper. once it has proven itself, you can move it to devnet, then mainnet.</p>
+        {/if}
         <LineText>
-          <TextBox bind:value={name} singleLine label="Agent name" placeholder={`Agent ${agents.length + 1}`} />
+          <LineTextBox bind:value={name} label="agent name" placeholder={`agent ${agents.length + 1}`} />
         </LineText>
         <LineText>
           <span class="actions">
             <Act run={create}>create agent</Act>
-            <ButtonPositional on_close={() => { naming = false; name = ''; }}>cancel</ButtonPositional>
+            <Button on_close={() => { naming = false; name = ''; }}>cancel</Button>
           </span>
         </LineText>
       {:else}
-        <LineText><ButtonPositional on_close={() => (naming = true)}>new agent</ButtonPositional></LineText>
+        <LineText><Button on_close={() => (naming = true)}>new agent</Button></LineText>
       {/if}
     </div>
   </main>
 </Document>
 
 <style>
-  @media (max-width: 600px) { .top { font-size: .6em; } .top :global(button) { font-size: inherit; line-height: 44px; } }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 1em; flex-wrap: wrap; }
-  .top-right, .actions { display: inline-flex; gap: calc(var(--min-box) / 2); flex-wrap: wrap; }
+  .row { display: flex; flex-wrap: wrap; gap: .2em calc(var(--min-box) / 2); margin: 0 0 .4em; }
+  .actions { display: inline-flex; gap: calc(var(--min-box) / 2); flex-wrap: wrap; }
   .agent h2 { display: flex; align-items: center; }
-  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: .6em; margin: .4em 0 .8em; }
-  .kinds label { display: flex; gap: .7em; align-items: flex-start; padding: .7em; border: 1px solid var(--tertiary); line-height: 1.5; cursor: pointer; }
-  .kinds label:has(input:checked) { border-color: var(--primary); }
-  .kinds input { width: 1.2em; min-height: 1.2em; height: 1.2em; margin-top: .2em; }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .4em 1em; margin: .2em 0 .6em; }
+  .kind { padding: .2em .4em; border: 1px solid var(--tertiary); }
+  .kind.on { border-color: var(--primary); }
+  .kind p { margin: 0 0 .3em; line-height: 1.6; }
 </style>

@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { page as route } from '$app/state';
   import { Document, LineText } from '@legitminh/keyflow';
+  import TopBar from '../../../lib/components/TopBar.svelte';
+  import Ext from '../../../lib/components/Ext.svelte';
   import Go from '../../../lib/components/Go.svelte';
   import Act from '../../../lib/components/Act.svelte';
   import Pager from '../../../lib/components/Pager.svelte';
@@ -28,10 +30,12 @@
 <svelte:head><title>{data?.wallet.label ?? short(address)} · Tallyhand</title></svelte:head>
 
 <Document>
+  <TopBar />
   <main class="page">
     <LineText><Go href="/wallets">← wallet rankings</Go></LineText>
     <LineText><h1>{data?.wallet.label ?? short(address)}</h1></LineText>
-    <p class="small muted mono-nums addr">{address} · <a class="text-link" href="https://solscan.io/account/{address}" target="_blank" rel="noopener">Solscan</a></p>
+    <p class="small muted mono-nums addr">{address}</p>
+    <LineText><Ext href="https://solscan.io/account/{address}">solscan</Ext></LineText>
     {#if error}<p class="notice error">{error}</p>{/if}
 
     {#if data}
@@ -44,7 +48,7 @@
       {#if session.token && w.sync_state !== 'syncing'}<LineText><Act run={async () => { await api.resyncWallet(address); await load(); }}>read history again</Act></LineText>{/if}
 
       <section class="panel" aria-labelledby="perf-h">
-        <LineText><h2 id="perf-h">Performance</h2></LineText>
+        <LineText><h2 id="perf-h">performance</h2></LineText>
         {#if data.stats.length === 0}
           <p class="small muted">Stats appear once the history is read.</p>
         {:else}
@@ -70,23 +74,23 @@
       </section>
 
       <section class="panel" aria-labelledby="trades-h">
-        <LineText><h2 id="trades-h">Swaps</h2></LineText>
+        <LineText><h2 id="trades-h">swaps</h2></LineText>
         {#if data.trades.items.length === 0}
           <p class="small muted">No swaps read yet.</p>
         {:else}
           <div class="scroll">
             <table class="small mono-nums">
-              <thead><tr><th>When</th><th>Side</th><th>Token</th><th>Amount</th><th>Paid / got</th><th>USD</th><th></th></tr></thead>
+              <thead><tr><th>when</th><th>side</th><th>token</th><th>amount</th><th>paid / got</th><th>usd</th><th></th></tr></thead>
               <tbody>
                 {#each data.trades.items as t (t.signature)}
                   <tr>
                     <td>{new Date(t.ts).toLocaleString()}</td>
                     <td class:gain={t.side === 'buy'} class:loss={t.side === 'sell'}>{t.side}</td>
-                    <td><a class="text-link" href="https://solscan.io/token/{t.mint}" target="_blank" rel="noopener">{short(t.mint)}</a></td>
+                    <td>{short(t.mint)}</td>
                     <td>{t.token_amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td>
                     <td>{t.quote_amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} {t.quote}</td>
                     <td>{money(t.usd, 2)}</td>
-                    <td><a class="text-link" href="https://solscan.io/tx/{t.signature}" target="_blank" rel="noopener">tx</a></td>
+                    <td class="tx"><Ext href="https://solscan.io/tx/{t.signature}">tx</Ext></td>
                   </tr>
                 {/each}
               </tbody>
@@ -105,5 +109,6 @@
   table { border-collapse: collapse; min-width: 36em; }
   th { text-align: left; font-weight: 400; color: var(--tertiary); padding: .3em .8em .3em 0; }
   thead th { border-bottom: 1px solid var(--tertiary); }
+  td.tx { font-size: 1.6em; }
   td { padding: .3em .8em .3em 0; border-bottom: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent); white-space: nowrap; }
 </style>

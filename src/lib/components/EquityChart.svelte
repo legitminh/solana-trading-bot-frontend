@@ -7,8 +7,10 @@
 <script lang="ts">
   import { money } from '../format';
 
-  let { points, label = 'Equity against holding SOL', a = 'This strategy', b = 'Hold SOL' }:
-    { points: { x: string; a: number; b: number }[]; label?: string; a?: string; b?: string } = $props();
+  let { points, label = 'Equity against holding SOL', a = 'This strategy', b = 'Hold SOL', marks = [] }:
+    { points: { x: string; a: number; b: number }[]; label?: string; a?: string; b?: string;
+      /** Trades to mark on the `a` line, placed on the point whose day (UTC) they fall on. */
+      marks?: { x: string; side: 'buy' | 'sell' }[] } = $props();
 
   const W = 720, H = 260, L = 64, R = 92, T = 12, B = 28;
   let hover = $state<number | null>(null);
@@ -39,6 +41,17 @@
     hover = Math.max(0, Math.min(points.length - 1, h + (e.key === 'ArrowRight' ? 1 : -1)));
   }
   const last = $derived(points[points.length - 1]);
+  // Buys and sells per point, keyed by UTC day like the curve.
+  const counts = $derived.by(() => {
+    const at = new Map(points.map((p, i) => [p.x.slice(0, 10), i]));
+    const c = points.map(() => ({ buys: 0, sells: 0 }));
+    for (const m of marks) {
+      const i = at.get(new Date(m.x).toISOString().slice(0, 10));
+      if (i !== undefined) c[i][m.side === 'buy' ? 'buys' : 'sells']++;
+    }
+    return c;
+  });
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   // Keep end labels apart when the lines finish close together.
   const ends = $derived.by(() => {
     if (!last) return { a: 0, b: 0 };
@@ -52,6 +65,8 @@
   <figcaption class="small muted">{label}</figcaption>
   <div class="legend small" aria-hidden="true">
     <span><i class="sw sa"></i>{a}</span><span><i class="sw sb"></i>{b}</span>
+    {#if marks.length}<span><svg class="key" viewBox="-6 -6 12 12"><path class="mk" d="M0,-5L5,4L-5,4Z" /></svg>buys</span>
+      <span><svg class="key" viewBox="-6 -6 12 12"><path class="mk" d="M0,5L5,-4L-5,-4Z" /></svg>sells</span>{/if}
   </div>
   {#if points.length < 2}
     <p class="small muted">Not enough data yet: the chart fills in as days pass.</p>
@@ -69,6 +84,10 @@
         <text class="tick" x={W - R} y={H - 8} text-anchor="end">{day(last.x)}</text>
         <path class="line lb" d={path('b')} />
         <path class="line la" d={path('a')} />
+        {#each counts as c, i}
+          {#if c.buys}<path class="mk" d="M{x(i)},{y(points[i].a) + 7}l5,9h-10z"><title>{day(points[i].x)}: {plural(c.buys, 'buy')}</title></path>{/if}
+          {#if c.sells}<path class="mk" d="M{x(i)},{y(points[i].a) - 7}l5,-9h-10z"><title>{day(points[i].x)}: {plural(c.sells, 'sell')}</title></path>{/if}
+        {/each}
         <text class="end" x={W - R + 6} y={ends.a + 4}>{money(last.a)}</text>
         <text class="end" x={W - R + 6} y={ends.b + 4}>{money(last.b)}</text>
         {#if hover !== null}
@@ -82,14 +101,16 @@
           <span class="muted">{day(points[hover].x)}</span>
           <span><i class="sw sa"></i><b>{money(points[hover].a, 2)}</b> <span class="muted">{a}</span></span>
           <span><i class="sw sb"></i><b>{money(points[hover].b, 2)}</b> <span class="muted">{b}</span></span>
+          {#if counts[hover].buys || counts[hover].sells}<span class="muted">{plural(counts[hover].buys, 'buy')} · {plural(counts[hover].sells, 'sell')} copied</span>{/if}
         </div>
       {/if}
     </div>
     <details class="small">
       <summary>Show as a table</summary>
       <table>
-        <thead><tr><th>Date</th><th>{a}</th><th>{b}</th></tr></thead>
-        <tbody>{#each points as p}<tr><td>{day(p.x)}</td><td>{money(p.a, 2)}</td><td>{money(p.b, 2)}</td></tr>{/each}</tbody>
+        <thead><tr><th>Date</th><th>{a}</th><th>{b}</th>{#if marks.length}<th>buys</th><th>sells</th>{/if}</tr></thead>
+        <tbody>{#each points as p, i}<tr><td>{day(p.x)}</td><td>{money(p.a, 2)}</td><td>{money(p.b, 2)}</td>
+          {#if marks.length}<td>{counts[i].buys || ''}</td><td>{counts[i].sells || ''}</td>{/if}</tr>{/each}</tbody>
       </table>
     </details>
   {/if}
@@ -117,6 +138,8 @@
   .dot { stroke: var(--background); stroke-width: 2; }
   .da { fill: var(--series-1); }
   .db { fill: var(--series-2); }
+  .mk { fill: var(--primary); stroke: var(--background); stroke-width: 1; }
+  .key { width: .8em; height: .8em; vertical-align: middle; margin-right: .45em; overflow: visible; }
   .tip { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: .1em; padding: .4em .6em;
     background: var(--background); border: 1px solid var(--tertiary); pointer-events: none; white-space: nowrap; z-index: 2; }
   table { border-collapse: collapse; margin-top: .4em; }

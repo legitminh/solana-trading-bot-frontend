@@ -1,7 +1,7 @@
 <!-- Keyflow action button with a busy state; ignores presses while running. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { ButtonPositional } from '@legitminh/keyflow';
+  import { Button } from '@legitminh/keyflow';
   let { run, disabled = false, children }: { run: () => unknown | Promise<unknown>; disabled?: boolean; children: Snippet } = $props();
   let busy = $state(false);
   async function press() {
@@ -12,7 +12,7 @@
 </script>
 
 <span class="act" class:busy aria-busy={busy}>
-  <ButtonPositional on_close={press} disabled={disabled || busy}>{@render children()}{#if busy}<span class="spin" aria-hidden="true">…</span>{/if}</ButtonPositional>
+  <Button on_close={press} disabled={disabled || busy}>{@render children()}{#if busy}<span class="spin" aria-hidden="true">…</span>{/if}</Button>
 </span>
 
 <style>
